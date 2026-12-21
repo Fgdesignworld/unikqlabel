@@ -13,12 +13,13 @@ import {
   ChevronLeft, ChevronRight, RefreshCw, Search, X, Filter,
   Trash2, RotateCcw, AlertTriangle, CreditCard, Smartphone,
   Banknote, Wallet, Check, Clock, Package, Truck, XCircle,
-  ChevronUp, CalendarDays, SlidersHorizontal,
+  ChevronUp, CalendarDays, SlidersHorizontal, FileText, Loader2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import { AdminSelect } from '@/components/admin/AdminSelect'
+import { generateInvoice } from '@/components/invoice/generateInvoice'
 
 // â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const STATUS_CONFIG: Record<string, { bg: string; text: string; dot: string; border: string; label: string; icon: React.ElementType }> = {
@@ -270,6 +271,7 @@ function OrderCard({ order, expanded, onToggle, onStatusChange, onPaymentChange,
 }) {
   const [detail, setDetail] = useState<any>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false)
   const cfg = STATUS_CONFIG[order.status] || STATUS_CONFIG['pending']
   const StatusIcon = cfg.icon
 
@@ -281,14 +283,56 @@ function OrderCard({ order, expanded, onToggle, onStatusChange, onPaymentChange,
   }, [])
 
   const paymentOptions = React.useMemo(() => {
-    return [
-      { value: '', label: '-- Not Set --' },
-      ...Object.entries(PAYMENT_CONFIG).filter(([k]) => k !== 'unknown').map(([k, v]) => ({
+    return Object.entries(PAYMENT_CONFIG)
+      .filter(([k]) => k !== 'unknown')
+      .map(([k, v]) => ({
         value: k,
         label: v.label,
       }))
-    ]
   }, [])
+
+  const handleDownloadInvoice = async () => {
+    if (!detail || downloadingInvoice) return
+    setDownloadingInvoice(true)
+    try {
+      await generateInvoice('', detail.invoice_number || order.invoice_number, true, {
+        customerDetails: {
+          name: detail.customer_name || order.customer_name || '',
+          phone: detail.phone || order.phone || '',
+          address: detail.address || '',
+          city: detail.city || '',
+          pincode: detail.pincode || '',
+        },
+        items: (detail.items || []).map((item: any) => ({
+          name: item.product_name || '',
+          weight: item.weight || '',
+          size: item.size_label || undefined,
+          color: item.color_name || undefined,
+          quantity: Number(item.qty) || 1,
+          price: Number(item.price) || 0,
+          originalPrice: item.original_price ? Number(item.original_price) : undefined,
+          discountPercent: item.discount_percent ? Number(item.discount_percent) : undefined,
+          image: item.image_url || undefined,
+        })),
+        subtotal: Number(detail.subtotal) || 0,
+        delivery: Number(detail.delivery) === 0 ? 'Free' : Number(detail.delivery) || 0,
+        discount: Number(detail.discount_amount) || 0,
+        couponCode: detail.coupon_code || null,
+        total: Number(detail.total) || 0,
+        date: fmtDate(detail.created_at || order.created_at),
+        settings: {
+          site_name: settings?.site_name,
+          logo_url: settings?.logo_url,
+          whatsapp: settings?.whatsapp,
+          phone: settings?.phone,
+          currency_symbol: settings?.currency_symbol,
+          theme_color: settings?.theme_color,
+        },
+      })
+    } finally {
+      setDownloadingInvoice(false)
+    }
+  }
 
   const loadDetail = async () => {
     if (detail) return
@@ -363,6 +407,7 @@ function OrderCard({ order, expanded, onToggle, onStatusChange, onPaymentChange,
                       value={order.payment_method ?? ''}
                       onChange={val => onPaymentChange(order.id, val)}
                       options={paymentOptions}
+                      placeholder="-- Not Set --"
                       variant="small"
                     />
                     {order.payment_ref && <p className="text-gray-500 text-[10px]">Ref: {order.payment_ref}</p>}
@@ -476,23 +521,33 @@ function OrderCard({ order, expanded, onToggle, onStatusChange, onPaymentChange,
                 </div>
               </div>
 
-              {/* Trash actions */}
-              {isTrash ? (
-                <div className="flex gap-3 pt-1">
-                  <button onClick={() => onRestore(order.id)} className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 rounded-xl text-xs font-black transition-all">
-                    <RotateCcw className="w-3.5 h-3.5" /> Restore Order
-                  </button>
-                  <button onClick={() => onForceDelete(order.id)} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-black transition-all">
-                    <Trash2 className="w-3.5 h-3.5" /> Delete Permanently
-                  </button>
-                </div>
-              ) : (
-                <div className="flex justify-end pt-1">
+              {/* Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoice}
+                  disabled={downloadingInvoice}
+                  className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 border border-amber-500/25 rounded-xl text-xs font-black transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  {downloadingInvoice ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                  {downloadingInvoice ? 'Generating PDF...' : 'Download Invoice'}
+                </button>
+
+                {isTrash ? (
+                  <div className="flex gap-3">
+                    <button onClick={() => onRestore(order.id)} className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 rounded-xl text-xs font-black transition-all">
+                      <RotateCcw className="w-3.5 h-3.5" /> Restore Order
+                    </button>
+                    <button onClick={() => onForceDelete(order.id)} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-black transition-all">
+                      <Trash2 className="w-3.5 h-3.5" /> Delete Permanently
+                    </button>
+                  </div>
+                ) : (
                   <button onClick={() => onDelete(order.id)} className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-slate-500 hover:text-red-500 border border-slate-200 hover:border-red-300 rounded-xl text-xs font-bold transition-all">
                     <Trash2 className="w-3.5 h-3.5" /> Move to Trash
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </>
           ) : null}
         </div>

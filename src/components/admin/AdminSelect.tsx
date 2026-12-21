@@ -33,12 +33,25 @@ export function AdminSelect({
   // Coerce value to string for Radix Select compatibility
   const stringValue = value !== null && value !== undefined ? String(value) : ''
 
+  // Radix Select.Item throws if value === "". Use any empty-value option's label as placeholder fallback.
+  const emptyOption = React.useMemo(
+    () => options.find(opt => String(opt.value) === ''),
+    [options]
+  )
+  const validOptions = React.useMemo(
+    () => options.filter(opt => String(opt.value) !== ''),
+    [options]
+  )
+  const effectivePlaceholder = placeholder === 'Select...' && emptyOption
+    ? emptyOption.label
+    : placeholder
+
   // Group options by their group field
   const groupedOptions = React.useMemo(() => {
     const groups: Record<string, SelectOption[]> = {}
     const flat: SelectOption[] = []
 
-    options.forEach(opt => {
+    validOptions.forEach(opt => {
       if (opt.group) {
         if (!groups[opt.group]) {
           groups[opt.group] = []
@@ -50,12 +63,12 @@ export function AdminSelect({
     })
 
     return { groups, flat }
-  }, [options])
+  }, [validOptions])
 
   // Get active selected label to show in Trigger
   const activeOption = React.useMemo(() => {
-    return options.find(opt => String(opt.value) === stringValue)
-  }, [options, stringValue])
+    return validOptions.find(opt => String(opt.value) === stringValue)
+  }, [validOptions, stringValue])
 
   // Trigger styles
   const triggerCls = cn(
@@ -79,8 +92,8 @@ export function AdminSelect({
       disabled={disabled}
     >
       <SelectPrimitive.Trigger className={triggerCls} style={{ width }}>
-        <SelectPrimitive.Value placeholder={placeholder}>
-          {activeOption ? activeOption.label : placeholder}
+        <SelectPrimitive.Value placeholder={effectivePlaceholder}>
+          {activeOption ? activeOption.label : effectivePlaceholder}
         </SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild>
           <ChevronDown className={cn(

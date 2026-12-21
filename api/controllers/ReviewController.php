@@ -11,6 +11,7 @@ if (!defined('APP_URL')) {
 }
 
 require_once __DIR__ . '/../models/Review.php';
+require_once __DIR__ . '/../models/Settings.php';
 require_once __DIR__ . '/../middleware/auth.php';
 
 class ReviewController {
@@ -317,10 +318,19 @@ class ReviewController {
      * For production: configure SMTP in php.ini or use a mailer library
      */
     private static function sendVerificationEmail(string $toEmail, string $name, string $token): void {
+        $settings   = Settings::getAll();
+        $brandName  = trim(str_replace(["\r", "\n"], '', $settings['site_name'] ?? 'Deepthi Living')) ?: 'Deepthi Living';
+        $tagline    = trim($settings['site_tagline'] ?? 'Inspired By Nature') ?: 'Inspired By Nature';
+        $rawEmail   = trim($settings['email'] ?? '');
+        $host       = parse_url(APP_URL, PHP_URL_HOST);
+        $defaultDomain = ($host && $host !== 'localhost' && $host !== '127.0.0.1') ? $host : 'deepthiliving.in';
+        $fromEmail  = filter_var($rawEmail, FILTER_VALIDATE_EMAIL) ? $rawEmail : ('noreply@' . $defaultDomain);
+        $fromName   = $brandName;
         $verifyUrl  = APP_URL . '/verify-review?token=' . urlencode($token);
-        $subject    = 'Verify your review — KoffeeKup';
-        $fromEmail  = 'noreply@koffeekup.com';
-        $fromName   = 'KoffeeKup';
+        $subject    = 'Verify your review — ' . $brandName;
+        $safeBrand  = htmlspecialchars($brandName, ENT_QUOTES, 'UTF-8');
+        $safeTag    = htmlspecialchars($tagline, ENT_QUOTES, 'UTF-8');
+        $safeName   = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
 
         $htmlBody = <<<HTML
 <!DOCTYPE html>
@@ -329,11 +339,11 @@ class ReviewController {
 <body style="font-family:Arial,sans-serif;background:#0f0f0f;color:#fef3e2;margin:0;padding:0;">
   <div style="max-width:520px;margin:40px auto;background:#1a1a1a;border-radius:16px;overflow:hidden;border:1px solid #333;">
     <div style="background:#d97706;padding:24px;text-align:center;">
-      <h1 style="margin:0;color:#0f0f0f;font-size:22px;font-weight:900;">KoffeeKup</h1>
-      <p style="margin:4px 0 0;color:#0f0f0f;font-size:12px;opacity:.8;">Premium Coffee & Delights</p>
+      <h1 style="margin:0;color:#0f0f0f;font-size:22px;font-weight:900;">{$safeBrand}</h1>
+      <p style="margin:4px 0 0;color:#0f0f0f;font-size:12px;opacity:.8;">{$safeTag}</p>
     </div>
     <div style="padding:32px;">
-      <h2 style="color:#fef3e2;font-size:18px;margin:0 0 12px;">Hi {$name}, verify your review!</h2>
+      <h2 style="color:#fef3e2;font-size:18px;margin:0 0 12px;">Hi {$safeName}, verify your review!</h2>
       <p style="color:#fef3e2;opacity:.7;line-height:1.6;">
         Thank you for your feedback. Please click the button below to verify your email and submit your review.
         Your review will appear after admin approval.

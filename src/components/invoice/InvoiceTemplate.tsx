@@ -67,10 +67,19 @@ export const InvoiceTemplate = ({
   }
 
   const logoPng = getLogoUrl()
+  const siteName = settings?.site_name || 'Deepthi Living'
+  const whatsapp = settings?.whatsapp || settings?.phone || '+91 949 420 3632'
+  const currency = settings?.currency_symbol || '₹'
+  const themeColor = settings?.theme_color || '#d97706'
 
   return (
     <div
       id={id}
+      data-site-name={siteName}
+      data-logo-url={logoPng || ''}
+      data-whatsapp={whatsapp}
+      data-currency={currency}
+      data-theme-color={themeColor}
       style={{
         position: 'absolute',
         top: '-9999px',
@@ -101,7 +110,7 @@ export const InvoiceTemplate = ({
         zIndex: 0,
         textTransform: 'uppercase'
       }}>
-        {settings?.site_name || 'Koffee Kup'}
+        {siteName}
       </div>
 
       {/* Header */}
@@ -111,7 +120,7 @@ export const InvoiceTemplate = ({
             <img
               src={logoPng}
               crossOrigin="anonymous"
-              alt={settings?.site_name || 'Koffee Kup'}
+              alt={siteName}
               onError={() => {
                 console.error('Logo failed to load:', logoPng)
                 setLogoError(true)
@@ -121,7 +130,7 @@ export const InvoiceTemplate = ({
           ) : (
             <>
               <h1 style={{ margin: 0, fontSize: '32px', fontWeight: '900', color: '#000', letterSpacing: '-1.5px', lineHeight: 1 }}>
-                {settings?.site_name || 'Koffee Kup'}
+                {siteName}
               </h1>
             </>
           )}
@@ -149,8 +158,8 @@ export const InvoiceTemplate = ({
           </div>
           <div style={{ width: '200px', paddingTop: '5px' }}>
             <h3 style={{ textTransform: 'uppercase', fontSize: '10px', fontWeight: '800', color: '#999', letterSpacing: '1.2px', marginBottom: '10px' }}>Store Info</h3>
-            <p style={{ margin: 0, fontSize: '14px', fontWeight: '700', color: '#000' }}>{settings?.site_name || 'Koffee Kup'}</p>
-            <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--theme-color)', fontWeight: '700' }}>WA: {settings?.whatsapp || '+91 8639424039'}</p>
+            <p style={{ margin: 0, fontSize: '14px', fontWeight: '700', color: '#000' }}>{siteName}</p>
+            <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--theme-color)', fontWeight: '700' }}>WA: {whatsapp}</p>
           </div>
         </div>
       )}

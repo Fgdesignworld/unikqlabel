@@ -25,6 +25,7 @@ export interface SiteSettings {
     font_heading?: string | null;
     font_body?: string | null;
     cod_enabled?: string | null;
+    razorpay_enabled?: string | null;
     [key: string]: string | null | undefined;
 }
 

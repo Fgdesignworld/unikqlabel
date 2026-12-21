@@ -94,12 +94,12 @@ export function NotificationBell({ onUnreadChange }: NotificationBellProps) {
     <div ref={dropdownRef} className="relative">
       <button
         onClick={() => setOpen(prev => !prev)}
-        className="relative w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors border border-slate-200"
-        aria-label="Notifications"
+        className="relative w-9 h-9 flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors border border-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A45C]"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
       >
-        <Bell className="w-4 h-4 text-slate-500" />
+        <Bell className="w-4 h-4 text-slate-600" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] flex items-center justify-center bg-[#C9A45C] text-white text-[9px] font-black rounded-full px-1 animate-pulse shadow-sm">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center bg-amber-700 text-white text-[10px] font-bold leading-none tabular-nums rounded-full ring-2 ring-white shadow-xs">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}

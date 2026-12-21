@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useSeo } from "@/hooks/use-seo"
-import { PageHeader } from "@/components/page-header"
+
 import { ProductCard } from "@/components/product-card"
 import { productService } from "@/services/productService"
 import type { Product } from "@/data/products"
@@ -32,11 +32,9 @@ export default function AarviaPage() {
     <main className="min-h-screen relative overflow-x-hidden" style={{ background: '#FDFBF7' }}>
       <Navbar />
 
-      <PageHeader 
-        title="AARVIA" 
-        subtitle="Personal Care"
-        backgroundImage="/images/botanical_banner.png" 
-      />
+      <section className="relative h-[400px] md:h-[500px] w-full flex items-center overflow-hidden" style={{ background: '#FDFBF7' }}>
+        <img src="/images/aarvia.jpeg" alt="Aarvia" className="absolute inset-0 w-full h-full object-cover object-center" />
+      </section>
 
       {/* About Brand */}
       <section className="py-24 lg:py-32 bg-[#F5F2EC] text-[#1F4D3A] text-center px-6">

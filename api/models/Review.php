@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Review Model — Email-verified, moderation-based reviews
  */

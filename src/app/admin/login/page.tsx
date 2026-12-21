@@ -109,7 +109,7 @@ export default function AdminLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-[#FAF8F5] border border-[#1F4D3A]/10 rounded-xl text-[#1F4D3A] placeholder-[#1F4D3A]/30 focus:outline-none focus:border-[#C8A96B] focus:ring-1 focus:ring-[#C8A96B]/30 focus:bg-white transition-all text-sm"
-                  placeholder="admin@koffeekup.com"
+                  placeholder="hello@gmail.com"
                   required
                 />
               </div>

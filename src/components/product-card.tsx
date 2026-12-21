@@ -156,7 +156,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
     const url = `${window.location.origin}/products/${product.id}`
     const shareData = {
       title: product.name,
-      text: product.description || `Check out ${product.name} from KoffeeKup!`,
+      text: product.description || `Check out ${product.name} from ${settings.site_name || 'Deepthi Living'}!`,
       url,
     }
     if (navigator.share) {
@@ -307,7 +307,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
         {/* Size Variants */}
         {sizeVariants.length > 0 && (
           <div className="mb-3 w-full">
-            <div className="flex w-full gap-1.5 pb-0">
+            <div className="flex flex-wrap items-center gap-1.5 pb-0">
               {sizeVariants.map((sv, idx) => (
                 <button
                   key={sv.label}
@@ -318,7 +318,8 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
                     setSizeError(false)
                   }}
                   className={cn(
-                    'flex-1 h-[28px] px-1 rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-wider transition-all flex items-center justify-center cursor-pointer border relative z-20',
+                    sizeVariants.length === 1 ? 'px-3.5 h-[26px]' : 'flex-1 h-[28px] px-2',
+                    'rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-wider transition-all inline-flex items-center justify-center cursor-pointer border relative z-20',
                     selectedSizeIdx === idx
                       ? 'bg-[#1F4D3A] text-[#FDFBF7] border-[#1F4D3A] shadow-sm shadow-[#1F4D3A]/20 scale-100'
                       : sizeError

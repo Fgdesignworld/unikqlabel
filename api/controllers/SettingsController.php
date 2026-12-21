@@ -31,6 +31,8 @@ class SettingsController {
      */
     public static function index(): void {
         $settings = Settings::getAll();
+        // Expose only whether Razorpay is configured — never expose keys/secrets
+        $settings['razorpay_enabled'] = (!empty(razorpayGetKeyId()) && !empty(razorpayGetKeySecret())) ? '1' : '0';
         // Strip payment credentials — they must never reach the frontend
         unset($settings['razorpay_key_secret']);
         unset($settings['razorpay_key_id']);

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useSeo } from "@/hooks/use-seo"
-import { PageHeader } from "@/components/page-header"
+
 import { ProductCard } from "@/components/product-card"
 import { productService } from "@/services/productService"
 import type { Product } from "@/data/products"
@@ -37,38 +37,47 @@ export default function OrvivPage() {
     <main className="min-h-screen relative overflow-x-hidden" style={{ background: '#FDFBF7' }}>
       <Navbar />
 
-      <PageHeader 
-        title="ORVIV" 
-        subtitle="Home Wellness"
-        backgroundImage="/images/heroes/shop-hero.png" 
-      />
+      <section className="relative h-[400px] md:h-[500px] w-full flex items-center overflow-hidden" style={{ background: '#FDFBF7' }}>
+        <img src="/images/orviv.jpeg" alt="ORVIV" className="absolute inset-0 w-full h-full object-cover object-center" />
+      </section>
 
       {/* About Brand */}
-      <section className="py-24 lg:py-32 bg-[#1F4D3A] text-[#FDFBF7] text-center px-6">
-        <div className="max-w-3xl mx-auto">
-          <motion.p
-            initial={{ opacity: 0, y: 10 }}
+      <section className="relative py-28 lg:py-40 bg-gradient-to-b from-[#FDFBF7] to-[#F5F2EC] text-[#1F4D3A] text-center px-6 overflow-hidden">
+        {/* Subtle decorative accent */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1px] h-24 bg-gradient-to-b from-transparent to-[#C8A96B]/40" />
+        
+        <div className="max-w-3xl mx-auto relative z-10 flex flex-col items-center">
+          <motion.span
+            initial={{ opacity: 0, y: 15 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="text-[10px] font-bold tracking-[0.4em] uppercase text-[#C8A96B] mb-6"
+            transition={{ duration: 0.8, ease: "easeOut" }}
+            className="text-[11px] font-bold tracking-[0.5em] uppercase text-[#C8A96B] mb-8 block"
           >
             About ORVIV
-          </motion.p>
+          </motion.span>
           <motion.h2
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-            className="text-3xl md:text-5xl font-serif font-light leading-tight mb-8"
+            transition={{ duration: 0.8, delay: 0.1, ease: "easeOut" }}
+            className="text-4xl md:text-5xl lg:text-6xl font-serif font-light leading-[1.2] mb-10 text-[#1F4D3A]"
           >
-            Inspired by Nature. <br/> Crafted for Life.
+            Inspired by Nature. <br/> <span className="italic text-[#C8A96B]">Crafted for Life.</span>
           </motion.h2>
+          <motion.div 
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="w-12 h-[1px] bg-[#C8A96B]/50 mb-10 origin-center"
+          />
           <motion.p
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="text-lg md:text-xl font-light font-sans opacity-90 leading-relaxed"
+            transition={{ duration: 0.8, delay: 0.4, ease: "easeOut" }}
+            className="text-lg md:text-xl font-light font-sans leading-relaxed text-[#6A6A60]"
           >
             Helping create cleaner, healthier, and more beautiful homes through thoughtfully designed products. ORVIV brings the purity of botanical ingredients into your daily home rituals.
           </motion.p>

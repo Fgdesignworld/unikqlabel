@@ -184,12 +184,18 @@ function AdminLayoutContent() {
               <item.icon className={`w-4 h-4 shrink-0 ${location.pathname === item.path ? 'text-[#C9A45C]' : ''}`} />
               <span className="flex-1">{item.label}</span>
               {item.path === '/admin/notifications' && unreadNotifications > 0 && (
-                <span className="min-w-[18px] h-[18px] flex items-center justify-center bg-[#C9A45C] text-white text-[9px] font-black rounded-full px-1 shadow-sm">
+                <span
+                  aria-label={`${unreadNotifications} unread notifications`}
+                  className="min-w-[22px] h-5 px-1.5 inline-flex items-center justify-center bg-amber-100 text-amber-900 border border-amber-300/70 text-[11px] font-bold leading-none tabular-nums rounded-full"
+                >
                   {unreadNotifications > 99 ? '99+' : unreadNotifications}
                 </span>
               )}
               {item.path === '/admin/orders' && pendingOrdersCount > 0 && (
-                <span className="min-w-[18px] h-[18px] flex items-center justify-center bg-rose-500 text-white text-[9px] font-black rounded-full px-1 shadow-sm">
+                <span
+                  aria-label={`${pendingOrdersCount} pending orders`}
+                  className="min-w-[22px] h-5 px-1.5 inline-flex items-center justify-center bg-rose-50 text-rose-700 border border-rose-200/90 text-[11px] font-bold leading-none tabular-nums rounded-full"
+                >
                   {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
                 </span>
               )}

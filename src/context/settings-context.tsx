@@ -14,7 +14,7 @@ interface SettingsContextValue {
 const THEME_COLOR_KEY = 'koffeekup_theme_color';
 
 const DEFAULT: SiteSettings = {
-    site_name: 'KoffeeKup',
+    site_name: 'Deepthi Living',
     currency_symbol: '₹',
     theme_color: '#f59e0b',
     font_heading: 'Playfair Display',

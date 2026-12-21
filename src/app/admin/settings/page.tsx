@@ -323,12 +323,12 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 const FIELD_PLACEHOLDERS: Record<string, string> = {
-    site_name:              'KoffeeKup',
-    site_tagline:           'Premium Coffee & Delights',
+    site_name:              'Deepthi Living',
+    site_tagline:           'Inspired By Nature',
     currency_symbol:        '₹',
     phone:                  '+91 98765 43210',
     whatsapp:               '+91 98765 43210',
-    email:                  'hello@koffeekup.com',
+    email:                  'care@deepthiliving.in',
     address:                '123, Main Street, City',
     social_facebook:        'https://facebook.com/...',
     social_instagram:       'https://instagram.com/...',
@@ -338,7 +338,7 @@ const FIELD_PLACEHOLDERS: Record<string, string> = {
     font_heading:           'Playfair Display',
     font_body:              'Poppins',
     cod_enabled:            '1',
-    razorpay_display_name:  'Koffeekup',
+    razorpay_display_name:  'Deepthi Living',
     razorpay_key_id:        'rzp_live_xxxxxxxxxxxx',
     razorpay_key_secret:    'Leave blank to keep existing secret',
 }
@@ -594,10 +594,10 @@ export default function AdminSettingsPage() {
                             <div className="mt-5 p-4 bg-slate-50 rounded-xl border border-slate-200">
                                 <p className="text-gray-500 text-xs font-bold uppercase tracking-wider mb-3">Preview</p>
                                 <p style={{ fontFamily: form.font_heading || 'Playfair Display' }} className="text-slate-800 text-xl mb-1">
-                                    {form.site_name || 'KoffeeKup'}
+                                    {form.site_name || 'Deepthi Living'}
                                 </p>
                                 <p style={{ fontFamily: form.font_body || 'Poppins' }} className="text-gray-400 text-sm">
-                                    {form.site_tagline || 'Premium Coffee & Delights'}
+                                    {form.site_tagline || 'Inspired By Nature'}
                                 </p>
                                 <p className="text-gray-600 text-xs mt-2">Fonts from Google Fonts — applied live on the site</p>
                             </div>

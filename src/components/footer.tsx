@@ -21,6 +21,7 @@ const LINKS_COMPANY = [
   { name: "Our Story", href: "/about" },
   { name: "Sustainability", href: "/sustainability" },
   { name: "Journal", href: "/blog" },
+  { name: "Track Order", href: "/track" },
   { name: "Contact", href: "/contact" },
 ]
 

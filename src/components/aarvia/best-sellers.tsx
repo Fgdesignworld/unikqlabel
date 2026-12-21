@@ -23,8 +23,8 @@ export function BestSellers() {
       let bestSellers = data
       if (bestSellers.length === 0) {
         // Fallback to recent products if no bestsellers are flagged
-        const all = await productService.getProducts({ limit: 6 })
-        bestSellers = all.data
+        const all = await productService.getPublicProducts()
+        bestSellers = all
       }
       setProducts(bestSellers.slice(0, 6))
       setLoading(false)

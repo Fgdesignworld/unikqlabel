@@ -29,6 +29,8 @@ import {
   Tag,
   X,
   Check,
+  QrCode,
+  Copy,
 } from "lucide-react"
 import { WhatsAppIcon } from '@/components/icons/whatsapp'
 import { Navbar } from "@/components/navbar"
@@ -68,11 +70,13 @@ export default function CheckoutPage() {
     discount: number,
     couponCode: string | null,
     total: number,
-    customer: typeof customerDetails
+    customer: typeof customerDetails,
+    paymentMethod?: 'razorpay' | 'pay_later' | 'upi_qr'
   } | null>(null)
 
   // ── Payment method ─────────────────────────────────────────────
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'razorpay'>('razorpay')
+  const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'pay_later' | 'upi_qr'>('razorpay')
+  const [upiCopied, setUpiCopied] = useState(false)
 
   // ── Coupon state ───────────────────────────────────────────────
   const [couponInput, setCouponInput]       = useState('')
@@ -106,14 +110,17 @@ export default function CheckoutPage() {
     setIsHydrated(true)
   }, [])
 
+  const isRazorpayEnabled = settings?.razorpay_enabled === '1'
   const isCodEnabled = settings?.cod_enabled !== '0'
 
-  // Force online payment if COD is disabled in global settings
+  // Keep selected payment method aligned with enabled options in global settings
   useEffect(() => {
-    if (!isCodEnabled && paymentMethod === 'cod') {
+    if (!isRazorpayEnabled && paymentMethod === 'razorpay' && isCodEnabled) {
+      setPaymentMethod('pay_later')
+    } else if (!isCodEnabled && paymentMethod !== 'razorpay' && isRazorpayEnabled) {
       setPaymentMethod('razorpay')
     }
-  }, [isCodEnabled, paymentMethod])
+  }, [isRazorpayEnabled, isCodEnabled, paymentMethod])
 
   // Redirect to products if cart is empty (only after hydration)
   useEffect(() => {
@@ -256,7 +263,8 @@ export default function CheckoutPage() {
       discount: couponDiscount,
       couponCode: appliedCoupon?.code ?? null,
       total: finalTotal,
-      customer: { ...customerDetails }
+      customer: { ...customerDetails },
+      paymentMethod
     })
 
     // ─── STEP 3: Send WhatsApp message (existing logic) ───
@@ -280,9 +288,14 @@ export default function CheckoutPage() {
       return sum
     }, 0)
 
-    const message = `*New Order from ${settings?.site_name || 'Koffee Kup'}*
+    const paymentLine = paymentMethod === 'upi_qr'
+      ? '*Payment:* UPI QR Scan (Sending payment screenshot on WhatsApp)'
+      : '*Payment:* Pay on Owner Request'
+
+    const message = `*New Order from ${settings?.site_name || 'Deepthi Living'}*
 
 *Invoice:* ${newInvoiceNo}
+${paymentLine}
 
 *Customer Details:*
 Name: ${customerDetails.name}
@@ -455,7 +468,8 @@ Delivery: ${deliveryCharge === 0 ? "FREE" : `${currency}${deliveryCharge}`}
           discount: couponDiscount,
           couponCode: appliedCoupon?.code ?? null,
           total: finalTotal,
-          customer: { ...customerDetails }
+          customer: { ...customerDetails },
+          paymentMethod: 'razorpay'
         })
 
         // ─── STEP 7: Send WhatsApp notification ───
@@ -673,9 +687,13 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                 Order Placed Successfully!
               </h1>
               <p className="font-body text-sm max-w-md mx-auto mb-6 text-neutral-600 dark:text-white/60">
-                {confirmedOrder
-                  ? 'Your payment was successful! Your order has been placed.'
-                  : 'Our team will contact you soon for order and delivery confirmations.'
+                {confirmedOrder?.paymentMethod === 'upi_qr'
+                  ? 'Your order has been placed! Please send your UPI payment screenshot on WhatsApp to confirm your order.'
+                  : confirmedOrder?.paymentMethod === 'pay_later'
+                    ? 'Your order has been placed! Our team will contact you soon on WhatsApp for payment confirmation.'
+                    : confirmedOrder
+                      ? 'Your payment was successful! Your order has been placed.'
+                      : 'Our team will contact you soon for order and delivery confirmations.'
                 }
               </p>
               <div className="flex items-center justify-center gap-2 font-body text-sm max-w-md mx-auto mb-10 text-[#1F4D3A]/70 dark:text-[#FDFBF7]/80 bg-[#1F4D3A]/5 dark:bg-[#C8A96B]/5 py-3.5 px-4 rounded-lg border border-[#1F4D3A]/10 dark:border-[#C8A96B]/15">
@@ -951,60 +969,115 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                         <p className="font-serif text-lg font-normal mb-4 text-[#1F4D3A] dark:text-[#FDFBF7]">
                           Payment Method
                         </p>
-                        <div className="grid grid-cols-2 gap-4">
-                          {/* Online Payment */}
-                          <button
-                            type="button"
-                            onClick={() => setPaymentMethod('razorpay')}
-                            className="flex flex-col items-center gap-2.5 p-4 rounded-lg border-2 transition-all cursor-pointer relative overflow-hidden select-none hover:scale-[1.02] duration-300"
-                            style={paymentMethod === 'razorpay'
-                              ? { borderColor: '#1F4D3A', background: 'rgba(31,77,58,0.04)' }
-                              : { borderColor: 'rgba(200,169,107,0.25)', background: 'transparent' }}
-                          >
-                            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke={paymentMethod === 'razorpay' ? '#1F4D3A' : '#C8A96B'} strokeWidth="1.8">
-                              <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
-                              <line x1="1" y1="10" x2="23" y2="10"/>
-                            </svg>
-                            <span className="font-body text-xs font-bold uppercase tracking-wider text-[#1F4D3A] dark:text-[#FDFBF7]">
-                              Pay Online
-                            </span>
-                            {paymentMethod === 'razorpay' && (
+                        <div className={cn("grid grid-cols-1 gap-3.5", isRazorpayEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+                          {/* Online Payment — only shown when Razorpay keys are configured */}
+                          {isRazorpayEnabled && (
+                            <button
+                              type="button"
+                              onClick={() => setPaymentMethod('razorpay')}
+                              className="flex flex-col items-center text-center gap-2.5 p-4 rounded-lg border-2 transition-all cursor-pointer relative overflow-hidden select-none hover:scale-[1.02] duration-300"
+                              style={paymentMethod === 'razorpay'
+                                ? { borderColor: '#1F4D3A', background: 'rgba(31,77,58,0.04)' }
+                                : { borderColor: 'rgba(200,169,107,0.25)', background: 'transparent' }}
+                            >
+                              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke={paymentMethod === 'razorpay' ? '#1F4D3A' : '#C8A96B'} strokeWidth="1.8">
+                                <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
+                                <line x1="1" y1="10" x2="23" y2="10"/>
+                              </svg>
+                              <span className="font-body text-xs font-bold uppercase tracking-wider text-[#1F4D3A] dark:text-[#FDFBF7]">
+                                Pay Online
+                              </span>
                               <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1F4D3A]/5 border border-[#1F4D3A]/15 text-[#1F4D3A] dark:bg-[#C8A96B]/10 dark:text-[#C8A96B]">
                                 Card · UPI · Wallet
                               </span>
-                            )}
-                          </button>
+                            </button>
+                          )}
 
-                          {/* Cash on Delivery */}
+                          {/* Order & Pay Later */}
                           <button
                             type="button"
-                            onClick={() => setPaymentMethod('cod')}
-                            className="flex flex-col items-center gap-2.5 p-4 rounded-lg border-2 transition-all cursor-pointer relative overflow-hidden select-none hover:scale-[1.02] duration-300"
-                            style={paymentMethod === 'cod'
+                            onClick={() => setPaymentMethod('pay_later')}
+                            className="flex flex-col items-center text-center gap-2.5 p-4 rounded-lg border-2 transition-all cursor-pointer relative overflow-hidden select-none hover:scale-[1.02] duration-300"
+                            style={paymentMethod === 'pay_later'
                               ? { borderColor: '#1F4D3A', background: 'rgba(31,77,58,0.04)' }
                               : { borderColor: 'rgba(200,169,107,0.25)', background: 'transparent' }}
                           >
-                            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke={paymentMethod === 'cod' ? '#1F4D3A' : '#C8A96B'} strokeWidth="1.8">
-                              <rect x="1" y="6" width="15" height="10" rx="1"/>
-                              <path d="M16 10h3l3 4H16"/>
-                              <circle cx="5.5" cy="18.5" r="2.5"/>
-                              <circle cx="18.5" cy="18.5" r="2.5"/>
-                            </svg>
+                            <WhatsAppIcon className={`w-6 h-6 ${paymentMethod === 'pay_later' ? 'text-[#1F4D3A] dark:text-[#C8A96B]' : 'text-[#C8A96B]'}`} />
                             <span className="font-body text-xs font-bold uppercase tracking-wider text-[#1F4D3A] dark:text-[#FDFBF7]">
-                              Cash on Delivery
+                              Order &amp; Pay Later
                             </span>
-                            {paymentMethod === 'cod' && (
-                              <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1F4D3A]/5 border border-[#1F4D3A]/15 text-[#1F4D3A] dark:bg-[#C8A96B]/10 dark:text-[#C8A96B]">
-                                Pay at Doorstep
-                              </span>
-                            )}
+                            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1F4D3A]/5 border border-[#1F4D3A]/15 text-[#1F4D3A] dark:bg-[#C8A96B]/10 dark:text-[#C8A96B]">
+                              Pay on Request
+                            </span>
+                          </button>
+
+                          {/* Scan UPI QR */}
+                          <button
+                            type="button"
+                            onClick={() => setPaymentMethod('upi_qr')}
+                            className="flex flex-col items-center text-center gap-2.5 p-4 rounded-lg border-2 transition-all cursor-pointer relative overflow-hidden select-none hover:scale-[1.02] duration-300"
+                            style={paymentMethod === 'upi_qr'
+                              ? { borderColor: '#1F4D3A', background: 'rgba(31,77,58,0.04)' }
+                              : { borderColor: 'rgba(200,169,107,0.25)', background: 'transparent' }}
+                          >
+                            <QrCode className={`w-6 h-6 ${paymentMethod === 'upi_qr' ? 'text-[#1F4D3A] dark:text-[#C8A96B]' : 'text-[#C8A96B]'}`} />
+                            <span className="font-body text-xs font-bold uppercase tracking-wider text-[#1F4D3A] dark:text-[#FDFBF7]">
+                              Scan UPI QR
+                            </span>
+                            <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1F4D3A]/5 border border-[#1F4D3A]/15 text-[#1F4D3A] dark:bg-[#C8A96B]/10 dark:text-[#C8A96B]">
+                              Send Screenshot
+                            </span>
                           </button>
                         </div>
+
+                        {paymentMethod === 'pay_later' && (
+                          <div className="mt-4 p-3.5 rounded-xl bg-[#1F4D3A]/5 dark:bg-[#C8A96B]/10 border border-[#1F4D3A]/15 dark:border-[#C8A96B]/20 text-xs font-body text-[#1F4D3A] dark:text-[#FDFBF7]/80 leading-relaxed">
+                            Place your order now — our team will reach out to you on WhatsApp with payment details after confirming your order.
+                          </div>
+                        )}
+
+                        {paymentMethod === 'upi_qr' && (
+                          <div className="mt-5 p-5 rounded-2xl bg-[#FDFBF7] dark:bg-[#1A1A1A] border border-[#C8A96B]/30 flex flex-col sm:flex-row items-center gap-5">
+                            <div className="bg-white p-2.5 rounded-xl border border-[#C8A96B]/25 shadow-sm shrink-0">
+                              <img
+                                src="/images/upi-qr.jpg"
+                                alt="Deepthi Pothumarthi UPI QR Code"
+                                className="w-44 h-auto rounded-lg object-contain"
+                              />
+                            </div>
+                            <div className="flex-1 text-center sm:text-left space-y-2.5">
+                              <p className="font-serif text-base font-medium text-[#1F4D3A] dark:text-[#FDFBF7]">
+                                Scan &amp; Pay {settings?.currency_symbol || '₹'}{finalTotal.toLocaleString('en-IN')}
+                              </p>
+                              <p className="font-body text-xs text-neutral-600 dark:text-white/60 leading-relaxed">
+                                Scan the QR code with GPay, PhonePe, Paytm, or any UPI app, then click below to send your payment screenshot on WhatsApp.
+                              </p>
+                              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                                <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-white dark:bg-black/30 border border-[#C8A96B]/25 text-[#1F4D3A] dark:text-[#C8A96B]">
+                                  pothumarthideepthi@okicici
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText('pothumarthideepthi@okicici').then(() => {
+                                      setUpiCopied(true)
+                                      setTimeout(() => setUpiCopied(false), 2000)
+                                    }).catch(() => {})
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#1F4D3A]/10 hover:bg-[#1F4D3A]/15 text-[#1F4D3A] dark:bg-[#C8A96B]/15 dark:text-[#C8A96B] transition-colors cursor-pointer"
+                                >
+                                  {upiCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                                  {upiCopied ? 'Copied' : 'Copy UPI ID'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
                      {/* Place Order CTA Buttons */}
-                    {paymentMethod === 'razorpay' ? (
+                    {isRazorpayEnabled && paymentMethod === 'razorpay' ? (
                       <button
                         onClick={handleRazorpayPayment}
                         disabled={isSubmitting}
@@ -1023,7 +1096,7 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                           </>
                         )}
                       </button>
-                    ) : (
+                    ) : isCodEnabled ? (
                       <button
                         onClick={handlePlaceOrder}
                         disabled={isSubmitting}
@@ -1038,10 +1111,14 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                         ) : (
                           <>
                             <WhatsAppIcon className="w-5 h-5" />
-                            Place Order via WhatsApp
+                            {paymentMethod === 'upi_qr' ? 'Order & Send Screenshot on WhatsApp' : 'Place Order via WhatsApp'}
                           </>
                         )}
                       </button>
+                    ) : (
+                      <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-body font-semibold text-amber-700 dark:text-amber-300 text-center">
+                        No payment method is currently enabled. Please configure Razorpay or enable WhatsApp payment options in Admin → Settings → Payment.
+                      </div>
                     )}
                   </motion.div>
                 )}

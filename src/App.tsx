@@ -5,54 +5,61 @@ declare global {
   }
 }
 
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 
 import RootLayout from '@/app/layout';
-
 import HomePage from '@/app/page';
-import AboutPage from '@/app/about/page';
-import AarviaPage from '@/app/aarvia/page';
-import OrvivPage from '@/app/orviv/page';
-import CheckoutPage from '@/app/checkout/page';
-import ContactPage from '@/app/contact/page';
-import ProductsPage from '@/app/products/page';
-import ProductDetailPage from '@/app/products/detail';
-import TrackOrderPage from '@/app/track/page';
-import HairCarePage from '@/app/hair-care/page';
-import BodyCarePage from '@/app/body-care/page';
-import BestSellersPage from '@/app/best-sellers/page';
-import SustainabilityPage from '@/app/sustainability/page';
-import FaqPage from '@/app/faq/page';
-import BlogPage from '@/app/blog/page';
-import BlogDetailPage from '@/app/blog/detail';
-import TermsPage from '@/app/terms/page';
-import PrivacyPage from '@/app/privacy/page';
-import RefundPage from '@/app/refund/page';
 
+const AboutPage = lazy(() => import('@/app/about/page'));
+const AarviaPage = lazy(() => import('@/app/aarvia/page'));
+const OrvivPage = lazy(() => import('@/app/orviv/page'));
+const CheckoutPage = lazy(() => import('@/app/checkout/page'));
+const ContactPage = lazy(() => import('@/app/contact/page'));
+const ProductsPage = lazy(() => import('@/app/products/page'));
+const ProductDetailPage = lazy(() => import('@/app/products/detail'));
+const TrackOrderPage = lazy(() => import('@/app/track/page'));
+const HairCarePage = lazy(() => import('@/app/hair-care/page'));
+const BodyCarePage = lazy(() => import('@/app/body-care/page'));
+const BestSellersPage = lazy(() => import('@/app/best-sellers/page'));
+const SustainabilityPage = lazy(() => import('@/app/sustainability/page'));
+const FaqPage = lazy(() => import('@/app/faq/page'));
+const BlogPage = lazy(() => import('@/app/blog/page'));
+const BlogDetailPage = lazy(() => import('@/app/blog/detail'));
+const TermsPage = lazy(() => import('@/app/terms/page'));
+const PrivacyPage = lazy(() => import('@/app/privacy/page'));
+const RefundPage = lazy(() => import('@/app/refund/page'));
 
-// Admin pages
-import AdminLoginPage from '@/app/admin/login/page';
-import AdminLayout from '@/app/admin/layout';
-import AdminDashboard from '@/app/admin/dashboard/page';
-import AdminProductsPage from '@/app/admin/products/page';
-import AdminProductFormPage from '@/app/admin/products/form-page';
-import AdminOrdersPage from '@/app/admin/orders/page';
-import AdminCategoriesPage from '@/app/admin/categories/page';
-import AdminSeoPage from '@/app/admin/seo/page';
-import AdminSettingsPage from '@/app/admin/settings/page';
-import AdminPopupPage from '@/app/admin/popup/page';
-import AdminDeliveryPage from '@/app/admin/delivery/page';
-import AdminNotificationsPage from '@/app/admin/notifications/page';
-import AdminReviewsPage from '@/app/admin/reviews/page'
-import AdminCustomersPage from '@/app/admin/customers/page'
-import AdminHeroPage from '@/app/admin/hero/page';
-import AdminLeadsPage from '@/app/admin/leads/page';
-import AdminCouponsPage from '@/app/admin/coupons/page';
-import AdminInventoryPage from '@/app/admin/inventory/page';
-import AdminAccountPage from '@/app/admin/account/page';
-import AdminBlogListPage from '@/app/admin/blog/page';
-import AdminBlogFormPage from '@/app/admin/blog/form-page';
+// Admin pages (code-split from public storefront)
+const AdminLoginPage = lazy(() => import('@/app/admin/login/page'));
+const AdminLayout = lazy(() => import('@/app/admin/layout'));
+const AdminDashboard = lazy(() => import('@/app/admin/dashboard/page'));
+const AdminProductsPage = lazy(() => import('@/app/admin/products/page'));
+const AdminProductFormPage = lazy(() => import('@/app/admin/products/form-page'));
+const AdminOrdersPage = lazy(() => import('@/app/admin/orders/page'));
+const AdminCategoriesPage = lazy(() => import('@/app/admin/categories/page'));
+const AdminSeoPage = lazy(() => import('@/app/admin/seo/page'));
+const AdminSettingsPage = lazy(() => import('@/app/admin/settings/page'));
+const AdminPopupPage = lazy(() => import('@/app/admin/popup/page'));
+const AdminDeliveryPage = lazy(() => import('@/app/admin/delivery/page'));
+const AdminNotificationsPage = lazy(() => import('@/app/admin/notifications/page'));
+const AdminReviewsPage = lazy(() => import('@/app/admin/reviews/page'));
+const AdminCustomersPage = lazy(() => import('@/app/admin/customers/page'));
+const AdminHeroPage = lazy(() => import('@/app/admin/hero/page'));
+const AdminLeadsPage = lazy(() => import('@/app/admin/leads/page'));
+const AdminCouponsPage = lazy(() => import('@/app/admin/coupons/page'));
+const AdminInventoryPage = lazy(() => import('@/app/admin/inventory/page'));
+const AdminAccountPage = lazy(() => import('@/app/admin/account/page'));
+const AdminBlogListPage = lazy(() => import('@/app/admin/blog/page'));
+const AdminBlogFormPage = lazy(() => import('@/app/admin/blog/form-page'));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#FDFBF7]">
+      <div className="w-7 h-7 border-2 border-[#C8A96B] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 export default function App() {
   // GA4 — track page views on every SPA route change
@@ -66,7 +73,8 @@ export default function App() {
   }, [location]);
 
   return (
-    <Routes>
+    <Suspense fallback={<RouteLoader />}>
+      <Routes>
       {/* Public routes */}
       <Route element={<RootLayout><HomePage /></RootLayout>} path="/" />
       <Route path="/about" element={<RootLayout><AboutPage /></RootLayout>} />
@@ -115,6 +123,7 @@ export default function App() {
         <Route path="blog/new" element={<AdminBlogFormPage />} />
         <Route path="blog/:id" element={<AdminBlogFormPage />} />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
