@@ -186,7 +186,7 @@ export default function BlogDetailPage() {
             {/* Body Content */}
             {post.content ? (
               <div
-                className="prose prose-lg max-w-none prose-headings:font-serif prose-headings:text-[#1F4D3A] prose-p:text-[#1F4D3A]/70 prose-p:leading-relaxed prose-a:text-[#C8A96B] prose-a:no-underline hover:prose-a:underline prose-strong:text-[#1F4D3A] prose-li:text-[#1F4D3A]/70 prose-blockquote:border-[#C8A96B] prose-blockquote:text-[#1F4D3A]/60 prose-img:rounded-2xl"
+                className="rich-text-content prose prose-lg max-w-none prose-headings:font-serif prose-headings:text-[#1F4D3A] prose-p:text-[#1F4D3A]/70 prose-p:leading-relaxed prose-a:text-[#C8A96B] prose-a:no-underline hover:prose-a:underline prose-strong:text-[#1F4D3A] prose-li:text-[#1F4D3A]/70 prose-blockquote:border-[#C8A96B] prose-blockquote:text-[#1F4D3A]/60 prose-img:rounded-2xl"
                 dangerouslySetInnerHTML={{ __html: post.content }}
               />
             ) : (

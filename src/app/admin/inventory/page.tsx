@@ -5,12 +5,12 @@ import { Link } from 'react-router-dom'
 import {
   Package, RefreshCw, Search, Save, AlertTriangle,
   CheckCircle2, XCircle, TrendingDown, Boxes,
-  Layers, Edit3, X, BarChart3,
+  Layers, Edit3, X, BarChart3, History,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 import { productService, type ApiProduct } from '@/services/productService'
-import { inventoryService, type InventoryRow, inventoryKey } from '@/services/inventoryService'
+import { inventoryService, type InventoryRow, type InventoryMovementEntry, inventoryKey } from '@/services/inventoryService'
 
 /* helpers */
 const resolveImg = (p?: string | null) => {
@@ -49,13 +49,13 @@ function buildSummary(product: ApiProduct, rows: InventoryRow[]): ProductSummary
 
 function StatusChip({ label, variant }: { label: string; variant: 'ok' | 'low' | 'oos' | 'none' }) {
   const styles = {
-    ok:   'bg-green-500/10 border-green-500/25 text-green-400',
-    low:  'bg-amber-500/10 border-amber-500/25 text-amber-400',
-    oos:  'bg-red-500/10   border-red-500/25   text-red-400',
-    none: 'bg-gray-800     border-slate-300     text-gray-500',
+    ok:   'bg-emerald-50 border-emerald-200 text-emerald-700',
+    low:  'bg-amber-50   border-amber-200   text-amber-800',
+    oos:  'bg-red-50     border-red-200     text-red-700',
+    none: 'bg-slate-100  border-slate-200   text-slate-600',
   }
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-black uppercase tracking-wide ${styles[variant]}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wide ${styles[variant]}`}>
       {label}
     </span>
   )
@@ -65,14 +65,14 @@ function StatCard({ icon: Icon, label, value, sub, color }: {
   icon: React.ElementType; label: string; value: number | string; sub?: string; color: string
 }) {
   return (
-    <div className={`flex items-start gap-3 p-4 rounded-2xl border bg-slate-50 ${color}`}>
-      <div className={`p-2 rounded-xl border ${color} shrink-0`}>
+    <div className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <div className={`p-2.5 rounded-xl shrink-0 ${color}`}>
         <Icon className="w-4 h-4" />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-black uppercase tracking-widest text-gray-600 mb-0.5">{label}</p>
-        <p className="text-2xl font-black text-slate-900 leading-none">{value}</p>
-        {sub && <p className="text-[11px] text-gray-600 mt-0.5">{sub}</p>}
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">{label}</p>
+        <p className="text-xl font-bold text-slate-900 leading-none tabular-nums">{value}</p>
+        {sub && <p className="text-[11px] text-slate-400 mt-1">{sub}</p>}
       </div>
     </div>
   )
@@ -176,7 +176,7 @@ function InventoryDrawer({
             <img src={resolveImg(product.image)} alt={product.name} className="w-full h-full object-cover" />
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-slate-900 font-black text- leading-tight truncate">{product.name}</h2>
+            <h2 className="text-slate-900 font-bold text-base leading-tight truncate">{product.name}</h2>
             <div className="flex items-center gap-3 mt-0.5">
               <p className="text-xs text-gray-500 capitalize">{product.category} · ID {product.id}</p>
               <Link
@@ -222,8 +222,11 @@ function InventoryDrawer({
               <tbody className="divide-y divide-slate-200/40">
                 {combos.map(combo => {
                   const stock = localMap[combo.key] ?? 0
-                  const isOos = stock === 0
-                  const isLow = stock > 0 && stock <= 10
+                  const invRow = rows.find(r => inventoryKey(r.size, r.color) === combo.key)
+                  const reserved = invRow?.reserved ?? 0
+                  const available = Math.max(0, stock - reserved)
+                  const isOos = available === 0
+                  const isLow = available > 0 && available <= 10
                   const cv    = product.color_variants_json?.find(x => x.color === combo.color)
                   return (
                     <tr key={combo.key} className={cn('transition-colors', isOos ? 'bg-red-500/[0.04]' : '')}>
@@ -245,20 +248,27 @@ function InventoryDrawer({
                         </td>
                       )}
                       <td className="py-3.5 pr-6">
-                        <input
-                          type="number"
-                          min={0}
-                          value={stock}
-                          onChange={e => handleChange(combo.key, Math.max(0, parseInt(e.target.value) || 0))}
-                          className={cn(
-                            'w-28 px-3 py-2 rounded-xl text-sm font-bold text-center outline-none transition-all',
-                            isOos
-                              ? 'bg-red-500/10 border border-red-500/30 text-red-300 focus:border-red-400'
-                              : isLow
-                              ? 'bg-amber-500/10 border border-amber-500/30 text-amber-300 focus:border-amber-400'
-                              : 'bg-[#F4F6FB] border border-slate-200 text-slate-800 focus:border-amber-500/50',
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            value={stock}
+                            onChange={e => handleChange(combo.key, Math.max(0, parseInt(e.target.value) || 0))}
+                            className={cn(
+                              'w-28 px-3 py-2 rounded-xl text-sm font-bold text-center outline-none transition-all',
+                              isOos
+                                ? 'bg-red-500/10 border border-red-500/30 text-red-300 focus:border-red-400'
+                                : isLow
+                                ? 'bg-amber-500/10 border border-amber-500/30 text-amber-300 focus:border-amber-400'
+                                : 'bg-[#F4F6FB] border border-slate-200 text-slate-800 focus:border-amber-500/50',
+                            )}
+                          />
+                          {reserved > 0 && (
+                            <span className="text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                              {reserved} reserved ({available} free)
+                            </span>
                           )}
-                        />
+                        </div>
                       </td>
                       <td className="py-3.5">
                         {isOos ? (
@@ -323,6 +333,22 @@ export default function AdminInventoryPage() {
   const [search, setSearch]             = useState('')
   const [lastUpdated, setLastUpdated]   = useState<Date | null>(null)
   const [filterStatus, setFilterStatus] = useState<'all' | 'oos' | 'low' | 'ok'>('all')
+  const [historyOpen, setHistoryOpen]   = useState(false)
+  const [movements, setMovements]       = useState<InventoryMovementEntry[]>([])
+  const [loadingMoves, setLoadingMoves] = useState(false)
+
+  const openHistory = async () => {
+    setHistoryOpen(true)
+    setLoadingMoves(true)
+    try {
+      const list = await inventoryService.getMovements({ limit: 80 })
+      setMovements(list)
+    } catch {
+      setMovements([])
+    } finally {
+      setLoadingMoves(false)
+    }
+  }
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
@@ -393,12 +419,12 @@ export default function AdminInventoryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16">
 
       {/* Page header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Boxes className="w-6 h-6 text-amber-500" /> Inventory
           </h1>
           {lastUpdated && (
@@ -407,69 +433,80 @@ export default function AdminInventoryPage() {
             </p>
           )}
         </div>
-        <button
-          onClick={() => load(true)}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:border-amber-500/30 text-slate-800 text-sm font-bold rounded-xl transition-all"
-        >
-          <RefreshCw className={cn('w-4 h-4', refreshing && 'animate-spin text-amber-500')} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={openHistory}
+            className="inline-flex items-center gap-2 px-3.5 h-9 bg-white border border-slate-200 hover:border-amber-400 text-slate-700 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+          >
+            <History className="w-4 h-4 text-[#B8903E]" />
+            Stock History
+          </button>
+          <button
+            onClick={() => load(true)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 px-3.5 h-9 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-lg transition-all cursor-pointer"
+          >
+            <RefreshCw className={cn('w-3.5 h-3.5', refreshing && 'animate-spin text-amber-500')} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* Error banner */}
       {loadError && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border border-red-500/25 rounded-xl text-sm text-red-400 font-semibold">
+        <div className="flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           {loadError}
         </div>
       )}
 
       {/* Global stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard icon={Package}      label="Total Products"  value={totalProducts}   sub="in catalog"          color="border-slate-300      text-gray-400"   />
-        <StatCard icon={Boxes}        label="Total Stock"     value={globalStock}     sub="units across all"    color="border-amber-500/20  text-amber-400"  />
-        <StatCard icon={XCircle}      label="OOS Products"    value={productsWithOos} sub="need restocking"     color="border-red-500/20    text-red-400"    />
-        <StatCard icon={TrendingDown} label="Low Stock"       value={productsWithLow} sub="has <=10 unit variant" color="border-orange-500/20 text-orange-400" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <StatCard icon={Package}      label="Total Products"  value={totalProducts}   sub="in catalog"           color="bg-slate-100 text-slate-700"   />
+        <StatCard icon={Boxes}        label="Total Stock"     value={globalStock}     sub="units across all"     color="bg-amber-50  text-[#B8903E]"   />
+        <StatCard icon={XCircle}      label="OOS Products"    value={productsWithOos} sub="need restocking"      color="bg-red-50    text-red-600"     />
+        <StatCard icon={TrendingDown} label="Low Stock"       value={productsWithLow} sub="has <=10 unit variant" color="bg-orange-50 text-orange-600" />
       </div>
 
-      {/* Filter + Search */}
-      <div className="flex items-center gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-600" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search products..."
-            className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-amber-500/40 transition-all"
-          />
+      {/* Products table with integrated toolbar */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        {/* Toolbar */}
+        <div className="p-4 border-b border-slate-200 bg-[#F8FAFC] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search products or category..."
+              className="w-full h-9 bg-white border border-slate-200 rounded-lg pl-10 pr-4 text-[13px] font-medium text-slate-800 placeholder:text-slate-400 outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10 transition-all"
+            />
+          </div>
+          <div className="flex items-center gap-1 bg-white p-1 border border-slate-200 rounded-lg self-start sm:self-auto overflow-x-auto max-w-full">
+            {([
+              { key: 'all', label: `All (${totalProducts})` },
+              { key: 'oos', label: `OOS (${productsWithOos})` },
+              { key: 'low', label: `Low (${productsWithLow})` },
+              { key: 'ok',  label: `OK (${okCount})` },
+            ] as const).map(f => (
+              <button
+                key={f.key}
+                onClick={() => setFilterStatus(f.key)}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                  filterStatus === f.key
+                    ? 'bg-amber-500 text-black shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50',
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
-        {([
-          { key: 'all', label: `All (${totalProducts})`,       active: 'bg-amber-500/10 border-amber-500/30 text-amber-400' },
-          { key: 'oos', label: `OOS (${productsWithOos})`,     active: 'bg-red-500/15 border-red-500/40 text-red-400' },
-          { key: 'low', label: `Low (${productsWithLow})`,     active: 'bg-amber-500/15 border-amber-500/40 text-amber-400' },
-          { key: 'ok',  label: `OK (${okCount})`,              active: 'bg-green-500/15 border-green-500/40 text-green-400' },
-        ] as const).map(f => (
-          <button
-            key={f.key}
-            onClick={() => setFilterStatus(f.key)}
-            className={cn(
-              'px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wide border transition-all',
-              filterStatus === f.key
-                ? f.active
-                : 'bg-transparent border-slate-200 text-gray-600 hover:border-slate-300 hover:text-gray-400',
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
 
-      {/* Products table */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="text-center py-16 text-gray-600 text-sm">
+          <div className="text-center py-16 text-slate-500 text-sm">
             {search ? `No products match "${search}"` : 'No products found.'}
           </div>
         ) : (
@@ -478,25 +515,25 @@ export default function AdminInventoryPage() {
             <div className="md:hidden divide-y divide-slate-200/60">
               {filtered.map(s => {
                 const allOos = s.hasInventory && s.oosCount === s.variantCount && s.variantCount > 0
-                const stockColor = !s.hasInventory ? 'text-gray-600' : allOos ? 'text-red-400' : s.lowCount > 0 ? 'text-amber-400' : 'text-slate-800'
+                const stockColor = !s.hasInventory ? 'text-slate-400' : allOos ? 'text-red-600' : s.lowCount > 0 ? 'text-amber-700' : 'text-slate-900'
                 return (
                   <div
                     key={s.product.id}
                     className="flex items-center gap-3 p-4 active:bg-slate-50 transition-colors cursor-pointer"
                     onClick={() => setOpenId(s.product.id)}
                   >
-                    <div className="w-12 h-12 shrink-0 rounded-xl overflow-hidden border border-white/10">
+                    <div className="w-12 h-12 shrink-0 rounded-xl overflow-hidden border border-slate-200">
                       <img src={resolveImg(s.product.image)} alt={s.product.name} className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-slate-800 truncate">{s.product.name}</p>
-                      <p className="text-[11px] text-gray-600 capitalize mb-1">{s.product.category}</p>
+                      <p className="text-sm font-semibold text-slate-900 truncate">{s.product.name}</p>
+                      <p className="text-[11px] text-slate-500 capitalize mb-1">{s.product.category}</p>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-xs font-black tabular-nums ${stockColor}`}>
+                        <span className={`text-xs font-bold tabular-nums ${stockColor}`}>
                           {s.hasInventory ? `${s.totalStock} pcs` : 'No data'}
                         </span>
                         {s.variantCount > 0 && (
-                          <span className="text-[10px] text-gray-600">{s.variantCount} variants</span>
+                          <span className="text-[11px] text-slate-500">{s.variantCount} variants</span>
                         )}
                         {!s.hasInventory ? (
                           <StatusChip label="No data" variant="none" />
@@ -513,7 +550,7 @@ export default function AdminInventoryPage() {
                     </div>
                     <button
                       onClick={e => { e.stopPropagation(); setOpenId(s.product.id) }}
-                      className="shrink-0 flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-xl text-xs font-bold"
+                      className="shrink-0 flex items-center gap-1.5 px-3 h-8 bg-amber-50 border border-amber-200 text-[#926B22] rounded-lg text-xs font-semibold"
                     >
                       <BarChart3 className="w-3.5 h-3.5" />
                       <span className="hidden xs:inline">Manage</span>
@@ -526,55 +563,55 @@ export default function AdminInventoryPage() {
             {/* ── Desktop table (≥ md) ── */}
             <div className="hidden md:block">
               <table className="w-full">
-                <thead className="border-b border-slate-200">
+                <thead className="border-b border-slate-200 bg-[#F8FAFC]/60">
                   <tr>
-                    <th className="text-left px-5 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Product</th>
-                    <th className="text-center px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Variants</th>
-                    <th className="text-center px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Total Stock</th>
-                    <th className="text-center px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">OOS</th>
-                    <th className="text-center px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Low</th>
-                    <th className="text-left px-4 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Status</th>
-                    <th className="text-right px-5 py-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Action</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Product</th>
+                    <th className="text-center px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Variants</th>
+                    <th className="text-center px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Stock</th>
+                    <th className="text-center px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">OOS</th>
+                    <th className="text-center px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Low</th>
+                    <th className="text-left px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                    <th className="text-right px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Action</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-200/70">
                   {filtered.map(s => {
                     const allOos = s.hasInventory && s.oosCount === s.variantCount && s.variantCount > 0
-                    const stockColor = !s.hasInventory ? 'text-gray-600' : allOos ? 'text-red-400' : s.lowCount > 0 ? 'text-amber-400' : 'text-slate-800'
+                    const stockColor = !s.hasInventory ? 'text-slate-400' : allOos ? 'text-red-600' : s.lowCount > 0 ? 'text-amber-700' : 'text-slate-900'
                     return (
                       <tr
                         key={s.product.id}
-                        className="border-b border-slate-200 hover:bg-white/[0.02] transition-colors cursor-pointer"
+                        className="hover:bg-slate-50/70 transition-colors cursor-pointer"
                         onClick={() => setOpenId(s.product.id)}
                       >
-                        <td className="py-3 pl-5 pr-4">
+                        <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 shrink-0 rounded-xl overflow-hidden border border-white/10">
+                            <div className="w-10 h-10 shrink-0 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
                               <img src={resolveImg(s.product.image)} alt={s.product.name} className="w-full h-full object-cover" />
                             </div>
                             <div className="min-w-0">
-                              <p className="text-sm font-bold text-slate-800 truncate">{s.product.name}</p>
-                              <p className="text-[11px] text-gray-600 capitalize">{s.product.category}</p>
+                              <p className="text-sm font-semibold text-slate-900 truncate">{s.product.name}</p>
+                              <p className="text-[11px] text-slate-500 capitalize">{s.product.category}</p>
                             </div>
                           </div>
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <span className="text-sm font-bold text-gray-400">{s.variantCount || '-'}</span>
+                          <span className="text-sm font-semibold text-slate-600 tabular-nums">{s.variantCount || '-'}</span>
                         </td>
                         <td className="py-3 px-4 text-center">
-                          <span className={`text-lg font-black tabular-nums ${stockColor}`}>
+                          <span className={`text-base font-bold tabular-nums ${stockColor}`}>
                             {s.hasInventory ? s.totalStock : '-'}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-center">
                           {s.oosCount > 0
-                            ? <span className="text-sm font-bold text-red-400">{s.oosCount}</span>
-                            : <span className="text-sm text-gray-700">-</span>}
+                            ? <span className="text-sm font-semibold text-red-600 tabular-nums">{s.oosCount}</span>
+                            : <span className="text-sm text-slate-400">-</span>}
                         </td>
                         <td className="py-3 px-4 text-center">
                           {s.lowCount > 0
-                            ? <span className="text-sm font-bold text-amber-400">{s.lowCount}</span>
-                            : <span className="text-sm text-gray-700">-</span>}
+                            ? <span className="text-sm font-semibold text-amber-700 tabular-nums">{s.lowCount}</span>
+                            : <span className="text-sm text-slate-400">-</span>}
                         </td>
                         <td className="py-3 px-4">
                           {!s.hasInventory ? (
@@ -589,10 +626,10 @@ export default function AdminInventoryPage() {
                             <StatusChip label="OK" variant="ok" />
                           )}
                         </td>
-                        <td className="py-3 pl-4 pr-5 text-right">
+                        <td className="py-3 px-4 text-right">
                           <button
                             onClick={e => { e.stopPropagation(); setOpenId(s.product.id) }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-400 rounded-lg text-xs font-bold transition-all"
+                            className="inline-flex items-center gap-1.5 px-3 h-8 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[#926B22] rounded-lg text-xs font-semibold transition-all cursor-pointer"
                           >
                             <BarChart3 className="w-3.5 h-3.5" /> Manage
                           </button>
@@ -615,6 +652,75 @@ export default function AdminInventoryPage() {
           onClose={() => setOpenId(null)}
           onSaved={handleSaved}
         />
+      )}
+
+      {/* Central Stock Movement History Modal */}
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setHistoryOpen(false)}>
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <History className="w-5 h-5 text-[#B8903E]" />
+                  Inventory Movement Ledger
+                </h3>
+                <p className="text-xs text-slate-500">Auditable history of sales, combo pack deductions, cancellations, returns &amp; manual edits</p>
+              </div>
+              <button onClick={() => setHistoryOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {loadingMoves ? (
+                <div className="py-12 text-center text-sm text-slate-500">Loading ledger...</div>
+              ) : movements.length === 0 ? (
+                <div className="py-12 text-center text-sm text-slate-400">No stock movements recorded yet.</div>
+              ) : (
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-[10px] uppercase tracking-wider text-slate-500">
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Product / Variant</th>
+                      <th className="py-2.5 px-3">Type</th>
+                      <th className="py-2.5 px-3 text-center">Delta</th>
+                      <th className="py-2.5 px-3 text-center">Before &rarr; After</th>
+                      <th className="py-2.5 px-3">Reference / Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {movements.map(m => (
+                      <tr key={m.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
+                          {new Date(m.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="font-semibold text-slate-800">{m.product_name || `#${m.product_id}`}</span>
+                          {m.variant_label && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">{m.variant_label}</span>}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700">
+                            {m.movement_type.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className={`py-2.5 px-3 text-center font-black tabular-nums ${m.qty_delta > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                          {m.qty_delta > 0 ? `+${m.qty_delta}` : m.qty_delta}
+                        </td>
+                        <td className="py-2.5 px-3 text-center text-slate-600 tabular-nums">
+                          {m.stock_before} &rarr; <strong>{m.stock_after}</strong>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500">
+                          {m.invoice_number && <span className="font-mono font-bold text-[#B8903E] mr-1.5">#{m.invoice_number}</span>}
+                          {m.bundle_name && <span className="font-semibold text-slate-700 mr-1.5">[{m.bundle_name}]</span>}
+                          {m.reason || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

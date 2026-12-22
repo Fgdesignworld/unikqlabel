@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/Brand.php';
 
 class Product {
 
@@ -12,30 +13,41 @@ class Product {
      */
     public static function getActive(array $filters = []): array {
         $db = getDB();
+        $hasBrand = Brand::hasColumnOn('products');
 
-        $where  = ["status = 'active'"];
+        $where  = ["p.status = 'active'"];
         $params = [];
 
         if (!empty($filters['category'])) {
-            $where[]            = 'category = :category';
+            $where[]            = 'p.category = :category';
             $params['category'] = $filters['category'];
         }
+        if ($hasBrand && !empty($filters['brand'])) {
+            $where[]              = "br.slug = :brand_slug AND br.status = 'active'";
+            $params['brand_slug'] = $filters['brand'];
+        }
+        if ($hasBrand && !empty($filters['brand_id'])) {
+            $where[]            = 'p.brand_id = :brand_id';
+            $params['brand_id'] = (int) $filters['brand_id'];
+        }
         if (isset($filters['is_veg']) && $filters['is_veg'] !== '') {
-            $where[]          = 'is_veg = :is_veg';
+            $where[]          = 'p.is_veg = :is_veg';
             $params['is_veg'] = (int) $filters['is_veg'];
         }
         if (isset($filters['min_price'])) {
-            $where[]              = 'price >= :min_price';
+            $where[]              = 'p.price >= :min_price';
             $params['min_price']  = (float) $filters['min_price'];
         }
         if (isset($filters['max_price'])) {
-            $where[]              = 'price <= :max_price';
+            $where[]              = 'p.price <= :max_price';
             $params['max_price']  = (float) $filters['max_price'];
         }
 
-        $sql  = 'SELECT * FROM products';
+        $sql = $hasBrand
+            ? 'SELECT p.*, br.name AS brand_name, br.slug AS brand_slug FROM products p LEFT JOIN brands br ON br.id = p.brand_id'
+            : 'SELECT p.*, NULL AS brand_name, NULL AS brand_slug FROM products p';
         $sql .= ' WHERE ' . implode(' AND ', $where);
-        $sql .= ' ORDER BY sort_order ASC, name ASC';
+        $sql .= ' ORDER BY p.sort_order ASC, p.name ASC';
 
         $stmt = $db->prepare($sql);
         $stmt->execute($params);
@@ -47,9 +59,11 @@ class Product {
      */
     public static function getAll(): array {
         $db = getDB();
-        $stmt = $db->query("SELECT * FROM products ORDER BY sort_order ASC, id DESC");
-        $products = $stmt->fetchAll();
-        return $products;
+        $sql = Brand::hasColumnOn('products')
+            ? 'SELECT p.*, br.name AS brand_name, br.slug AS brand_slug FROM products p LEFT JOIN brands br ON br.id = p.brand_id ORDER BY p.sort_order ASC, p.id DESC'
+            : 'SELECT p.*, NULL AS brand_name, NULL AS brand_slug FROM products p ORDER BY p.sort_order ASC, p.id DESC';
+        $stmt = $db->query($sql);
+        return $stmt->fetchAll();
     }
 
     /**
@@ -57,7 +71,10 @@ class Product {
      */
     public static function findBySlug(string $slug): ?array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT * FROM products WHERE slug = :slug AND status = 'active' LIMIT 1");
+        $sql = Brand::hasColumnOn('products')
+            ? "SELECT p.*, br.name AS brand_name, br.slug AS brand_slug FROM products p LEFT JOIN brands br ON br.id = p.brand_id WHERE p.slug = :slug AND p.status = 'active' LIMIT 1"
+            : "SELECT p.*, NULL AS brand_name, NULL AS brand_slug FROM products p WHERE p.slug = :slug AND p.status = 'active' LIMIT 1";
+        $stmt = $db->prepare($sql);
         $stmt->execute(['slug' => $slug]);
         $product = $stmt->fetch();
         return $product ?: null;
@@ -68,7 +85,10 @@ class Product {
      */
     public static function findById(int $id): ?array {
         $db = getDB();
-        $stmt = $db->prepare("SELECT * FROM products WHERE id = :id LIMIT 1");
+        $sql = Brand::hasColumnOn('products')
+            ? 'SELECT p.*, br.name AS brand_name, br.slug AS brand_slug FROM products p LEFT JOIN brands br ON br.id = p.brand_id WHERE p.id = :id LIMIT 1'
+            : 'SELECT p.*, NULL AS brand_name, NULL AS brand_slug FROM products p WHERE p.id = :id LIMIT 1';
+        $stmt = $db->prepare($sql);
         $stmt->execute(['id' => $id]);
         $product = $stmt->fetch();
         return $product ?: null;
@@ -79,12 +99,15 @@ class Product {
      */
     public static function create(array $data): int {
         $db = getDB();
-        $stmt = $db->prepare("
-            INSERT INTO products (name, slug, description, category, weight, price, discount_price, image, gallery_images, rating, bestseller, is_veg, is_homemade, variants, status)
-            VALUES (:name, :slug, :description, :category, :weight, :price, :discount_price, :image, :gallery_images, :rating, :bestseller, :is_veg, :is_homemade, :variants, :status)
-        ");
+        $hasBrand = Brand::hasColumnOn('products');
+        $sql = $hasBrand
+            ? "INSERT INTO products (name, slug, description, category, brand_id, weight, price, discount_price, image, gallery_images, rating, bestseller, is_veg, is_homemade, variants, status)
+               VALUES (:name, :slug, :description, :category, :brand_id, :weight, :price, :discount_price, :image, :gallery_images, :rating, :bestseller, :is_veg, :is_homemade, :variants, :status)"
+            : "INSERT INTO products (name, slug, description, category, weight, price, discount_price, image, gallery_images, rating, bestseller, is_veg, is_homemade, variants, status)
+               VALUES (:name, :slug, :description, :category, :weight, :price, :discount_price, :image, :gallery_images, :rating, :bestseller, :is_veg, :is_homemade, :variants, :status)";
+        $stmt = $db->prepare($sql);
 
-        $stmt->execute([
+        $params = [
             'name'          => $data['name'],
             'slug'          => $data['slug'] ?? self::createSlug($data['name']),
             'description'   => $data['description'] ?? null,
@@ -100,7 +123,11 @@ class Product {
             'is_homemade'   => $data['is_homemade'] ?? 1,
             'variants'      => isset($data['variants']) ? json_encode($data['variants']) : null,
             'status'        => $data['status'] ?? 'active',
-        ]);
+        ];
+        if ($hasBrand) {
+            $params['brand_id'] = isset($data['brand_id']) && $data['brand_id'] !== null && $data['brand_id'] !== '' ? (int) $data['brand_id'] : null;
+        }
+        $stmt->execute($params);
 
         // Set new variant columns immediately after insert
         $id = (int) $db->lastInsertId();
@@ -132,6 +159,9 @@ class Product {
         $params = ['id' => $id];
 
         $allowedFields = ['name', 'slug', 'description', 'category', 'weight', 'price', 'discount_price', 'image', 'gallery_images', 'rating', 'bestseller', 'is_veg', 'is_homemade', 'variants', 'variants_json', 'color_variants_json', 'status'];
+        if (Brand::hasColumnOn('products')) {
+            $allowedFields[] = 'brand_id';
+        }
 
         foreach ($allowedFields as $field) {
             if (array_key_exists($field, $data)) {

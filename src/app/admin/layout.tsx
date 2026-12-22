@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link, Outlet, useLocation } from 'react-router-dom'
 import { authService, type AdminUser } from '@/services/authService'
 import { orderService } from '@/services/orderService'
-import { Package, ShoppingCart, LogOut, LayoutDashboard, Menu, X, Tag, Globe, Settings, Megaphone, Truck, Bell, Star, Layers, Users, MessageSquare, Ticket, Boxes, ShieldCheck, BookOpen } from 'lucide-react'
+import { Package, ShoppingCart, LogOut, LayoutDashboard, Menu, X, Tag, Award, Globe, Settings, Megaphone, Truck, Bell, Star, Layers, Users, MessageSquare, Ticket, Boxes, ShieldCheck, BookOpen, PackagePlus } from 'lucide-react'
 import { Toaster } from '@/components/ui/toaster'
 import { NotificationBell } from '@/components/admin/NotificationBell'
 import { MobileBottomNav } from '@/components/admin/MobileBottomNav'
@@ -126,7 +126,7 @@ function AdminLayoutContent() {
       <div data-admin="true" className="min-h-screen flex items-center justify-center" style={{ background: '#F4F6FB' }}>
         <div className="flex flex-col items-center gap-4">
           <div className="animate-spin w-9 h-9 border-2 border-[#C9A45C] border-t-transparent rounded-full" />
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">Loading Admin</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">Loading Admin</p>
         </div>
       </div>
     )
@@ -136,6 +136,8 @@ function AdminLayoutContent() {
     { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/admin/hero', icon: Layers, label: 'Hero Slides' },
     { path: '/admin/products', icon: Package, label: 'Products' },
+    { path: '/admin/bundles', icon: PackagePlus, label: 'Combo Packs' },
+    { path: '/admin/brands', icon: Award, label: 'Brands' },
     { path: '/admin/categories', icon: Tag, label: 'Categories' },
     { path: '/admin/blog', icon: BookOpen, label: 'Blog' },
     { path: '/admin/orders', icon: ShoppingCart, label: 'Orders' },
@@ -152,41 +154,58 @@ function AdminLayoutContent() {
     { path: '/admin/account', icon: ShieldCheck, label: 'Account' },
   ]
 
-  const pageTitle = location.pathname.split('/').filter(Boolean).pop() || 'Dashboard'
+  const pathSegments = location.pathname.split('/').filter(Boolean)
+  const lastSeg = pathSegments[pathSegments.length - 1] || 'Dashboard'
+  const parentSeg = pathSegments[pathSegments.length - 2] || ''
+  const pageTitle = (() => {
+    if (lastSeg === 'bundles') return 'Combo Packs'
+    if (lastSeg === 'brands') return 'Brands'
+    if (lastSeg === 'new' && parentSeg === 'bundles') return 'Create Combo Pack'
+    if (/^\d+$/.test(lastSeg)) {
+      if (parentSeg === 'bundles') return 'Edit Combo Pack'
+      if (parentSeg === 'products') return 'Edit Product'
+      if (parentSeg === 'blog') return 'Edit Blog Post'
+      if (parentSeg === 'orders') return 'Order Details'
+      return parentSeg || 'Details'
+    }
+    return lastSeg
+  })()
 
   return (
     <div data-admin="true" className="min-h-screen flex" style={{ background: '#F4F6FB' }}>
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-60 w-64 bg-white border-r border-slate-200 transform transition-transform duration-300 lg:translate-x-0 flex flex-col shadow-[1px_0_20px_rgba(15,23,42,0.06)] ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-60 w-60 bg-white border-r border-slate-200 transform transition-transform duration-300 lg:translate-x-0 flex flex-col shadow-[1px_0_16px_rgba(15,23,42,0.05)] ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         {/* Pinned header - Logo only */}
-        <div className="flex items-center justify-between px-5 py-2 border-b border-slate-100 shrink-0">
+        <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-100 shrink-0">
           <Link to="/admin/dashboard" className="flex items-center group">
             <SharedLogo variant="admin" size="md" showLabel={false} />
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-slate-700 transition-colors p-1 rounded-lg hover:bg-slate-100">
+          <button onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" className="lg:hidden text-slate-400 hover:text-slate-700 transition-colors p-1 rounded-lg hover:bg-slate-100">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-          {navItems.map((item) => (
+        <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-0.5">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path || location.pathname.startsWith(item.path + '/')
+            return (
             <Link
               key={item.path}
               to={item.path}
               onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
-                location.pathname === item.path
-                  ? 'bg-amber-50 text-[#B8903E] border border-amber-200/70 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+              className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-all duration-150 border ${
+                isActive
+                  ? 'bg-amber-50 text-[#926B22] border-amber-200/80 font-semibold shadow-2xs'
+                  : 'border-transparent text-slate-600 font-medium hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              <item.icon className={`w-4 h-4 shrink-0 ${location.pathname === item.path ? 'text-[#C9A45C]' : ''}`} />
-              <span className="flex-1">{item.label}</span>
+              <item.icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#B8903E]' : 'text-slate-400'}`} />
+              <span className="flex-1 truncate">{item.label}</span>
               {item.path === '/admin/notifications' && unreadNotifications > 0 && (
                 <span
                   aria-label={`${unreadNotifications} unread notifications`}
-                  className="min-w-[22px] h-5 px-1.5 inline-flex items-center justify-center bg-amber-100 text-amber-900 border border-amber-300/70 text-[11px] font-bold leading-none tabular-nums rounded-full"
+                  className="min-w-[20px] h-[18px] px-1.5 inline-flex items-center justify-center bg-amber-100 text-amber-900 border border-amber-300/70 text-[10px] font-bold leading-none tabular-nums rounded-full"
                 >
                   {unreadNotifications > 99 ? '99+' : unreadNotifications}
                 </span>
@@ -194,32 +213,33 @@ function AdminLayoutContent() {
               {item.path === '/admin/orders' && pendingOrdersCount > 0 && (
                 <span
                   aria-label={`${pendingOrdersCount} pending orders`}
-                  className="min-w-[22px] h-5 px-1.5 inline-flex items-center justify-center bg-rose-50 text-rose-700 border border-rose-200/90 text-[11px] font-bold leading-none tabular-nums rounded-full"
+                  className="min-w-[20px] h-[18px] px-1.5 inline-flex items-center justify-center bg-rose-50 text-rose-700 border border-rose-200/90 text-[10px] font-bold leading-none tabular-nums rounded-full"
                 >
                   {pendingOrdersCount > 99 ? '99+' : pendingOrdersCount}
                 </span>
               )}
             </Link>
-          ))}
+            )
+          })}
         </nav>
 
         {/* Pinned footer */}
-        <div className="shrink-0 px-3 py-3 border-t border-slate-100 space-y-2">
+        <div className="shrink-0 px-2.5 py-2 border-t border-slate-100 space-y-1.5">
           {/* User Profile */}
-          <div className="flex items-center gap-3 px-2 py-2 rounded-xl bg-white border border-slate-100">
-            <div className="w-8 h-8 bg-amber-100 rounded-xl flex items-center justify-center text-[#B8903E] text-xs font-black border border-amber-200/60 shadow-sm">
+          <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-[#F8FAFC] border border-slate-200/70">
+            <div className="w-7 h-7 bg-amber-100 rounded-lg flex items-center justify-center text-[#926B22] text-xs font-bold border border-amber-200/70 shrink-0">
               {admin?.name?.charAt(0) || 'A'}
             </div>
             <div className="min-w-0">
-              <p className="text-slate-800 text-sm font-bold truncate">{admin?.name}</p>
-              <p className="text-slate-400 text-xs truncate">{admin?.email}</p>
+              <p className="text-slate-900 text-xs font-semibold truncate leading-tight">{admin?.name}</p>
+              <p className="text-slate-500 text-[11px] truncate leading-tight">{admin?.email}</p>
             </div>
           </div>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2 w-full px-3 py-2 text-rose-500 text-sm font-semibold rounded-xl hover:bg-rose-50 hover:border hover:border-rose-100 transition-all"
+            className="flex items-center gap-2 w-full px-2.5 py-1.5 text-rose-600 text-xs font-semibold rounded-lg border border-transparent hover:bg-rose-50 hover:border-rose-200/70 transition-all cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5" />
             Sign Out
           </button>
         </div>
@@ -231,24 +251,24 @@ function AdminLayoutContent() {
       )}
 
       {/* Main */}
-      <div className="flex-1 lg:ml-64">
+      <div className="flex-1 lg:ml-60 min-w-0">
         {/* Top bar */}
-        <header className="sticky top-0 z-40 h-16 bg-white border-b border-slate-200/90 px-6 md:px-8 flex items-center justify-between shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
-          <div className="flex items-center gap-4">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-slate-500 hover:text-slate-800 transition-colors p-1.5 rounded-xl hover:bg-slate-50 border border-slate-100">
-              <Menu className="w-5 h-5" />
+        <header className="sticky top-0 z-40 h-14 bg-white border-b border-slate-200/90 px-4 md:px-6 flex items-center justify-between shadow-[0_1px_10px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-3">
+            <button onClick={() => setSidebarOpen(true)} aria-label="Open navigation menu" className="lg:hidden text-slate-600 hover:text-slate-900 transition-colors p-1.5 rounded-lg hover:bg-slate-100 border border-slate-200/80">
+              <Menu className="w-4 h-4" />
             </button>
-            <h1 className="text-lg font-black text-slate-900 tracking-tight capitalize">
+            <h1 className="text-[15px] font-bold text-slate-900 tracking-tight capitalize">
               {pageTitle}
             </h1>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {/* Notification Bell */}
             <NotificationBell onUnreadChange={setUnreadNotifications} />
           </div>
         </header>
 
-        <main className="p-4 md:p-6 pb-28 lg:pb-8">
+        <main className="p-3.5 md:p-5 pb-24 lg:pb-6">
           <Outlet />
         </main>
       </div>

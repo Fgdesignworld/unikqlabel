@@ -16,7 +16,16 @@ import api from '@/lib/axios'
 import { cn } from '@/lib/utils'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+interface TrackBundleComponent {
+  product_name: string
+  variant_label?: string | null
+  qty_per_bundle: number
+  total_qty: number
+}
+
 interface TrackItem {
+  item_type?: 'product' | 'bundle'
+  bundle_id?: number | null
   product_name: string
   qty: number
   price: number
@@ -27,6 +36,7 @@ interface TrackItem {
   color_name?: string | null
   weight?: string | null
   image_url?: string | null
+  bundle_components?: TrackBundleComponent[]
 }
 
 interface TrackedOrder {
@@ -208,7 +218,14 @@ function OrderCard({ order, currency, index }: { order: TrackedOrder; currency: 
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm truncate text-[#1F4D3A] dark:text-[#FDFBF7]">{item.product_name}</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-bold text-sm truncate text-[#1F4D3A] dark:text-[#FDFBF7]">{item.product_name}</p>
+                        {item.item_type === 'bundle' && (
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#C8A96B]/20 text-[#926B22] dark:text-[#C8A96B]">
+                            Combo Pack
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         {item.size_label && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#1F4D3A]/5 text-[#1F4D3A] dark:bg-[#C8A96B]/10 dark:text-[#C8A96B] border border-[#1F4D3A]/15 dark:border-[#C8A96B]/15">
@@ -224,6 +241,15 @@ function OrderCard({ order, currency, index }: { order: TrackedOrder; currency: 
                           <span className="text-[10px] text-neutral-400">—</span>
                         )}
                       </div>
+                      {item.item_type === 'bundle' && item.bundle_components && item.bundle_components.length > 0 && (
+                        <ul className="mt-1.5 space-y-0.5 text-[11px] text-neutral-500 dark:text-white/60 pl-2 border-l-2 border-[#C8A96B]/40">
+                          {item.bundle_components.map((comp, ci) => (
+                            <li key={ci}>
+                              {comp.product_name}{comp.variant_label ? ` (${comp.variant_label})` : ''} &times;{comp.total_qty}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       {item.original_price && Number(item.original_price) > Number(item.price) ? (

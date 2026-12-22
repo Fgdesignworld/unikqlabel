@@ -67,9 +67,27 @@ class PaymentController
             return;
         }
 
-        // ── Build items with server-side price calculation ────────────────────
+        // ── Build items (bundles + individual products; pricing resolved server-side in Order::createPending)
         $items = [];
         foreach ($input['cart_items'] as $cartItem) {
+            $isBundle = (isset($cartItem['item_type']) && $cartItem['item_type'] === 'bundle') || !empty($cartItem['bundle_id']);
+
+            if ($isBundle) {
+                if (empty($cartItem['bundle_id']) || empty($cartItem['quantity'])) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'Each Combo Pack item requires bundle_id and quantity']);
+                    return;
+                }
+                $items[] = [
+                    'item_type'  => 'bundle',
+                    'bundle_id'  => (int) $cartItem['bundle_id'],
+                    'product_id' => null,
+                    'qty'        => max(1, (int) $cartItem['quantity']),
+                    'image_url'  => isset($cartItem['image']) ? trim($cartItem['image']) : null,
+                ];
+                continue;
+            }
+
             if (empty($cartItem['name']) || empty($cartItem['quantity'])) {
                 http_response_code(400);
                 echo json_encode(['error' => 'Each cart item requires name and quantity']);
@@ -78,7 +96,7 @@ class PaymentController
 
             $qty = max(1, (int) $cartItem['quantity']);
 
-            // Server-side price lookup for products in the DB
+            // Keep pre-check for custom/non-DB items
             $price         = null;
             $originalPrice = null;
             $discountPct   = null;
@@ -96,8 +114,6 @@ class PaymentController
                 }
             }
 
-            // Fallback to client price only if no DB product found
-            // (handles custom / weight-based items with no product_id)
             if ($price === null) {
                 $clientPrice = isset($cartItem['price']) ? (float) $cartItem['price'] : 0;
                 if ($clientPrice <= 0) {
@@ -112,6 +128,8 @@ class PaymentController
             }
 
             $items[] = [
+                'item_type'        => 'product',
+                'bundle_id'        => null,
                 'product_id'       => !empty($cartItem['product_id']) ? (int) $cartItem['product_id'] : null,
                 'product_name'     => $cartItem['name'],
                 'weight'           => $cartItem['weight'] ?? '',
@@ -276,15 +294,35 @@ class PaymentController
         }
 
         // ── 5. Reject cancelled/failed orders ─────────────────────────────────
+        if ($order['payment_status'] === 'paid_stock_conflict') {
+            http_response_code(409);
+            echo json_encode([
+                'error'    => 'Your reservation expired and an item sold out while completing payment. ' .
+                              'Payment is recorded for priority refund — contact support with invoice: ' . $order['invoice_number'],
+                'conflict' => true,
+                'invoice'  => $order['invoice_number'],
+            ]);
+            return;
+        }
         if (in_array($order['payment_status'], ['failed'], true)) {
             http_response_code(400);
             echo json_encode(['error' => 'This order has been cancelled. Please start a new order.']);
             return;
         }
 
-        // ── 6. Mark paid: decrement stock, update order, notify ───────────────
+        // ── 6. Mark paid: deduct stock, consume reservation, update order, notify
         try {
-            Order::markPaid($localOrderId, $rzpPaymentId, $rzpSignature);
+            $res = Order::markPaid($localOrderId, $rzpPaymentId, $rzpSignature);
+            if (!empty($res['conflict'])) {
+                http_response_code(409);
+                echo json_encode([
+                    'error'    => 'Your reservation expired and an item sold out while completing payment. ' .
+                                  'Payment is recorded for priority refund — contact support with invoice: ' . $order['invoice_number'],
+                    'conflict' => true,
+                    'invoice'  => $order['invoice_number'],
+                ]);
+                return;
+            }
 
             echo json_encode([
                 'success'        => true,

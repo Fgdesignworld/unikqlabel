@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Search, X, ChevronDown, SlidersHorizontal, ArrowUpDown, Percent, Star, Loader2, Crown, Leaf } from "lucide-react"
 import { ProductCard } from "@/components/product-card"
+import { CardGridSkeleton } from "@/components/storefront-skeletons"
 import type { Product } from "@/data/products"
 import type { Category } from "@/services/categoryService"
 
@@ -510,9 +511,7 @@ export function ProductFilters({
 
       {/* ── Grid ── */}
       {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-10 h-10 animate-spin text-[#1F4D3A]" />
-        </div>
+        <CardGridSkeleton count={8} />
       ) : filtered.length === 0 ? (
         (isCategoryEmpty || showComingSoon) ? (
           /* ── Coming Soon empty state ── */

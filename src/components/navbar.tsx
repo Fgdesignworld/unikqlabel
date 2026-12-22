@@ -14,6 +14,7 @@ const navLinks = [
   { name: "Orviv", href: "/orviv" },
   { name: "Aarvia", href: "/aarvia" },
   { name: "Shop", href: "/products" },
+  { name: "Combos", href: "/combos" },
   { name: "Journal", href: "/blog" },
   { name: "Sustainability", href: "/sustainability" },
 ]
@@ -24,6 +25,7 @@ const mobileMenuLinks = [
   { name: "Orviv", href: "/orviv", sub: "Inspired by Nature" },
   { name: "Aarvia", href: "/aarvia", sub: "Naturally You" },
   { name: "Shop", href: "/products", sub: "Premium wellness products" },
+  { name: "Combos", href: "/combos", sub: "Curated home care value packs" },
   { name: "Journal", href: "/blog", sub: "Healthy homes & natural living" },
   { name: "Sustainability", href: "/sustainability", sub: "Responsible choices" },
 ]

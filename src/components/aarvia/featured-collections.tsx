@@ -36,12 +36,12 @@ export function FeaturedCollections() {
     : FALLBACK_COLLECTIONS.map(c => ({ ...c, image: null }))
 
   return (
-    <section className="pt-12 lg:pt-16 pb-4" style={{ background: '#FFFFFF' }}>
+    <section className="pt-6 lg:pt-8 pb-2" style={{ background: '#FFFFFF' }}>
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
         {/* Header - Hidden by user request */}
 
         {/* Circular List - Aligned Left */}
-        <div className="flex overflow-x-auto pb-4 gap-6 md:gap-10 justify-start items-start no-scrollbar snap-x snap-mandatory pr-6">
+        <div className="flex overflow-x-auto pb-1 gap-5 md:gap-8 justify-start items-start no-scrollbar snap-x snap-mandatory pr-6">
           {items.map((item, i) => (
             <motion.div
               key={item.name}

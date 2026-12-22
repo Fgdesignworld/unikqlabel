@@ -89,7 +89,7 @@ export default function RichTextEditor({
     content: value || '',
     editorProps: {
       attributes: {
-        class: 'prose prose-sm max-w-none focus:outline-none min-h-[160px] text-slate-800 leading-relaxed',
+        class: 'rich-text-content max-w-none focus:outline-none min-h-[160px] text-slate-800 leading-relaxed',
       },
     },
     onUpdate({ editor }) {
@@ -235,11 +235,17 @@ export default function RichTextEditor({
           pointer-events: none;
           height: 0;
         }
-        .ProseMirror h2 { font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 1rem 0 0.5rem; }
-        .ProseMirror h3 { font-size: 1.05rem; font-weight: 700; color: #1e293b; margin: 0.75rem 0 0.375rem; }
-        .ProseMirror ul  { list-style: disc;    padding-left: 1.5rem; color: #334155; }
-        .ProseMirror ol  { list-style: decimal; padding-left: 1.5rem; color: #334155; }
-        .ProseMirror li  { margin: 0.2rem 0; }
+        .ProseMirror p { margin: 0 0 0.75rem; }
+        .ProseMirror p:last-child { margin-bottom: 0; }
+        .ProseMirror h2 { font-family: var(--font-heading, 'Playfair Display', serif); font-size: 1.25rem; font-weight: 700; color: #0f172a; margin: 1.15rem 0 0.5rem; }
+        .ProseMirror h3 { font-size: 1.05rem; font-weight: 700; color: #1e293b; margin: 0.9rem 0 0.375rem; }
+        .ProseMirror ul  { list-style: disc;    padding-left: 1.4rem; color: #334155; margin: 0.45rem 0 0.85rem; }
+        .ProseMirror ol  { list-style: decimal; padding-left: 1.4rem; color: #334155; margin: 0.45rem 0 0.85rem; }
+        .ProseMirror li  { margin: 0.25rem 0; }
+        .ProseMirror li > p { margin-bottom: 0.2rem; }
+        .ProseMirror li > p:last-child { margin-bottom: 0; }
+        .ProseMirror u   { text-decoration: underline; text-underline-offset: 3px; }
+        .ProseMirror s   { text-decoration: line-through; opacity: 0.75; }
         .ProseMirror blockquote {
           border-left: 3px solid #c9a45c; padding-left: 1rem;
           color: #475569; font-style: italic; margin: 0.75rem 0;

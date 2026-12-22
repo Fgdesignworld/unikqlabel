@@ -523,19 +523,19 @@ export default function AdminSettingsPage() {
     }
 
     return (
-        <div className="p-4 md:p-6 max-w-4xl">
+        <div className="max-w-5xl space-y-5 pb-16">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900">Global Settings</h1>
-                    <p className="text-gray-500 text-sm mt-1">Control your site-wide configuration</p>
+                    <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Global Settings</h1>
+                    <p className="text-slate-500 text-[13px] mt-0.5">Control your site-wide configuration</p>
                 </div>
                 <div className="flex gap-2">
-                    <button onClick={load} className="flex items-center gap-2 px-3 py-2.5 border border-slate-300 text-gray-400 text-sm font-bold rounded-xl hover:border-gray-600 hover:text-slate-900 transition-all">
+                    <button onClick={load} className="inline-flex items-center gap-2 px-3.5 h-10 bg-white border border-slate-200 text-slate-600 text-[13px] font-semibold rounded-xl hover:border-slate-300 hover:text-slate-900 transition-all cursor-pointer">
                         <RefreshCw className="w-4 h-4" />Reset
                     </button>
                     <button onClick={handleSave} disabled={saving || !dirty}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-sm font-black rounded-xl transition-all">
+                        className="inline-flex items-center gap-2 px-4 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-[13px] font-semibold rounded-xl transition-all cursor-pointer">
                         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                         Save Settings
                     </button>

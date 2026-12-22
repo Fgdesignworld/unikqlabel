@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { productService } from '@/services/productService'
 import { categoryService, type Category } from '@/services/categoryService'
+import { brandService, type Brand } from '@/services/brandService'
 import { Image } from '@/components/ui/image'
 import type { SizeVariant } from '@/data/products'
 import {
@@ -39,6 +40,7 @@ export default function AdminProductFormPage() {
   const [form, setForm] = useState({
     name: '',
     category: '',
+    brand_id: 'none',
     price: '',
     discount_price: '',
     weight: '',
@@ -52,6 +54,7 @@ export default function AdminProductFormPage() {
   const [sizeVariantRows, setSizeVariantRows] = useState<{ label: string; price: string }[]>([])
   const [gallery, setGallery] = useState<string[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [brands, setBrands] = useState<Brand[]>([])
 
   // ── Image compression ─────────────────────────────────────────────────
   const imgCompress     = useImageCompress({ maxSizeKB: 300, maxWidthPx: 2000 })
@@ -85,6 +88,14 @@ export default function AdminProductFormPage() {
     }))
   }, [categories])
 
+  const brandOptions = React.useMemo(() => [
+    { value: 'none', label: 'No Brand (Unassigned)' },
+    ...brands.map(b => ({
+      value: String(b.id),
+      label: b.tagline ? `${b.name} (${b.tagline})` : b.name,
+    })),
+  ], [brands])
+
   // ── Inventory ──────────────────────────────────────────────────
   const [inventoryMap, setInventoryMap]     = useState<Record<string, number>>({})
   const [inventorySaving, setInventorySaving] = useState(false)
@@ -92,6 +103,10 @@ export default function AdminProductFormPage() {
 
   useEffect(() => {
     let cancelled = false
+
+    brandService.getAll()
+      .then(list => { if (!cancelled) setBrands(list) })
+      .catch(() => {})
 
     // Load categories (tree) for the dropdown
     categoryService.getTree()
@@ -126,6 +141,7 @@ export default function AdminProductFormPage() {
           setForm({
             name: product.name,
             category: product.category,
+            brand_id: product.brand_id ? String(product.brand_id) : 'none',
             price: String(product.price),
             discount_price: product.discount_price ? String(product.discount_price) : '',
             weight: product.weight,
@@ -172,6 +188,7 @@ export default function AdminProductFormPage() {
 
     const data: any = {
       ...form,
+      brand_id: form.brand_id && form.brand_id !== 'none' ? Number(form.brand_id) : null,
       price: parseFloat(form.price) || 0,
       discount_price: form.discount_price ? parseFloat(form.discount_price) : null,
       bestseller: form.bestseller ? 1 : 0,
@@ -196,10 +213,12 @@ export default function AdminProductFormPage() {
       : null
 
     try {
+      let savedProduct: any = null
       if (isEdit) {
-        await productService.update(Number(id), data)
+        savedProduct = await productService.update(Number(id), data)
       } else {
         const createdProduct = await productService.create(data)
+        savedProduct = createdProduct
         if (createdProduct?.id) {
           // Construct bulk stock rows for all combos
           const sizes = filledSizeVariants.map(r => r.label.trim())
@@ -223,6 +242,10 @@ export default function AdminProductFormPage() {
 
           await inventoryService.bulkSave(createdProduct.id, rows)
         }
+      }
+      if (data.brand_id != null && Number(savedProduct?.brand_id) !== Number(data.brand_id)) {
+        setError('Product details saved, but Brand did not persist. Ensure the latest PHP API files and brands database migration (products.brand_id) are applied on this server.')
+        return
       }
       setSuccess(true)
       setTimeout(() => navigate('/admin/products'), 1500)
@@ -282,71 +305,69 @@ export default function AdminProductFormPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-6xl mx-auto pb-20 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <Link 
             to="/admin/products" 
-            className="inline-flex items-center gap-2 text-gray-500 hover:text-slate-900 transition-colors mb-2 text-sm font-medium"
+            className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition-colors mb-1.5 text-xs font-medium"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Products
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Products
           </Link>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-            {isEdit ? 'Edit' : 'Create'} <span className="text-amber-500">Product</span>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-snug">
+            {isEdit ? 'Edit' : 'Create'} <span className="text-[#B8903E]">Product</span>
           </h1>
         </div>
         
         <div className="flex items-center gap-3 w-full sm:w-auto">
           {success && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/30 rounded-xl text-green-400 text-sm font-bold animate-in fade-in slide-in-from-right-4">
+            <div className="flex items-center gap-2 px-3.5 h-10 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs font-semibold animate-in fade-in slide-in-from-right-4">
               <Check className="w-4 h-4" /> Saved Successfully!
             </div>
           )}
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-amber-500 text-black font-bold rounded-xl hover:bg-amber-400 disabled:opacity-50 transition-all shadow-lg shadow-amber-500/10"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 h-10 bg-amber-500 text-black font-semibold text-[13px] rounded-xl hover:bg-amber-400 disabled:opacity-50 transition-all shadow-sm cursor-pointer"
           >
-            {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             {isEdit ? 'Update Product' : 'Create Product'}
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center gap-3 p-4 mb-8 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400">
+        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <p className="font-medium">{error}</p>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
-        <div className="lg:col-span-2 space-y-8">
+        <div className="lg:col-span-2 space-y-5">
           {/* Basic Info */}
-          <section className="bg-white border border-slate-200 rounded-3xl p-8 relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 blur-3xl -mr-16 -mt-16 group-hover:bg-amber-500/10 transition-colors" />
-            
-            <h2 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
-              <span className="w-1.5 h-6 bg-amber-500 rounded-full" />
+          <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)] relative overflow-hidden">
+            <h2 className="text-[15px] font-semibold text-slate-900 mb-5 flex items-center gap-2.5">
+              <span className="w-1 h-5 bg-amber-500 rounded-full" />
               General Information
             </h2>
 
-            <div className="space-y-6">
+            <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-2">Product Name *</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Product Name *</label>
                 <input 
                   value={form.name} 
                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                   placeholder="e.g. Classic Black T-Shirt"
-                  className="w-full px-5 py-3 bg-[#F4F6FB] border border-slate-200 rounded-2xl text-slate-800 focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-gray-700"
+                  className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-slate-400"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-400 mb-2">Description</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Description</label>
                 <RichTextEditor
                   value={form.description}
                   onChange={html => setForm(f => ({ ...f, description: html }))}
@@ -354,43 +375,51 @@ export default function AdminProductFormPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">Category *</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Brand</label>
+                  <AdminSelect
+                    value={form.brand_id}
+                    onChange={val => setForm(f => ({ ...f, brand_id: val }))}
+                    options={brandOptions}
+                    placeholder="Select Brand"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-400">Assign to ORVIV, AARVIA, or any brand</p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Category *</label>
                   <AdminSelect
                     value={form.category}
                     onChange={val => setForm(f => ({ ...f, category: val }))}
                     options={categoryOptions}
                     placeholder="Select Category"
                   />
-                  <p className="mt-1 text-xs text-gray-600">Select the main or sub category for this product</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Select the main or sub category for this product</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">URL Slug</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">URL Slug</label>
                   <input 
                     placeholder="Auto-generated or custom"
-                    className="w-full px-5 py-3 bg-slate-100 border border-slate-200 rounded-2xl text-slate-400 focus:outline-none cursor-not-allowed"
+                    className="w-full h-10 px-3.5 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-400 focus:outline-none cursor-not-allowed"
                     disabled
                   />
-                  <p className="mt-1 text-xs text-gray-600">Slug is managed by server for SEO</p>
+                  <p className="mt-1 text-[11px] text-slate-400">Slug is managed by server for SEO</p>
                 </div>
               </div>
             </div>
           </section>
 
           {/* Pricing & Variations */}
-          <section className="bg-white border border-slate-200 rounded-3xl p-8 group relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 blur-3xl -mr-16 -mt-16 group-hover:bg-amber-500/10 transition-colors" />
-            
-            <h2 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
-              <span className="w-1.5 h-6 bg-amber-500 rounded-full" />
+          <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(15,23,42,0.03)] relative overflow-hidden">
+            <h2 className="text-[15px] font-semibold text-slate-900 mb-5 flex items-center gap-2.5">
+              <span className="w-1 h-5 bg-amber-500 rounded-full" />
               Pricing & Configuration
             </h2>
 
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">Base Price (₹) *</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Base Price (₹) *</label>
                   <input
                     type="text"
                     value={form.price}
@@ -406,12 +435,12 @@ export default function AdminProductFormPage() {
                     }}
                     inputMode="decimal"
                     pattern="^[0-9]*\.?[0-9]*$"
-                    className="w-full px-5 py-3 bg-[#F4F6FB] border border-slate-200 rounded-2xl text-slate-800 focus:outline-none focus:border-amber-500/50"
+                    className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-amber-500/50"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-gray-400 mb-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                     Offer Price (₹)
                   </label>
                   <input
@@ -430,7 +459,7 @@ export default function AdminProductFormPage() {
                     inputMode="decimal"
                     pattern="^[0-9]*\.?[0-9]*$"
                     placeholder="e.g. 999 (direct sale price)"
-                    className="w-full px-5 py-3 bg-[#F4F6FB] border border-slate-200 rounded-2xl text-slate-800 focus:outline-none focus:border-amber-500/50 placeholder:text-gray-700"
+                    className="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-amber-500/50 placeholder:text-slate-400"
                   />
                   {(() => {
                     const priceNum = parseFloat(form.price);
@@ -438,7 +467,7 @@ export default function AdminProductFormPage() {
                     if (priceNum > 0 && offerNum > 0 && offerNum < priceNum) {
                       const discountPct = ((priceNum - offerNum) / priceNum) * 100;
                       return (
-                        <p className="mt-1 text-xs text-amber-400 font-semibold">
+                        <p className="mt-1 text-xs text-[#B8903E] font-semibold">
                           {priceNum} - {offerNum} (sale price at {discountPct.toFixed(2)}% off)
                         </p>
                       );
@@ -451,45 +480,44 @@ export default function AdminProductFormPage() {
           </section>
 
           {/* ── Product Variants ─── */}
-          <section className="bg-white border border-slate-200 rounded-3xl overflow-hidden group relative">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 blur-3xl -mr-16 -mt-16 group-hover:bg-amber-500/10 transition-colors" />
+          <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] relative">
             {/* Header */}
-            <div className="flex items-center gap-3 px-8 py-5 border-b border-slate-200 bg-[#F4F6FB]">
-              <div className="w-8 h-8 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center">
-                <Ruler className="w-4 h-4 text-amber-400" />
+            <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]">
+              <div className="w-8 h-8 bg-amber-50 border border-amber-200/70 rounded-xl flex items-center justify-center">
+                <Ruler className="w-4 h-4 text-[#B8903E]" />
               </div>
               <div>
-                <h2 className="text-sm font-black text-slate-900">Size / Weight Variants</h2>
-                <p className="text-[10px] text-gray-600 mt-0.5">Add weight or size options (e.g. 100g, 200g). Each can have its own price.</p>
+                <h2 className="text-sm font-semibold text-slate-900">Size / Weight Variants</h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">Add weight or size options (e.g. 100g, 200g). Each can have its own price.</p>
               </div>
             </div>
-            <div className="p-6">
+            <div className="p-5">
               <div className="space-y-2.5">
                 {sizeVariantRows.map((row, idx) => (
-                  <div key={idx} className="border border-slate-200 rounded-2xl p-3.5 space-y-2.5 relative">
+                  <div key={idx} className="border border-slate-200 rounded-xl p-3.5 space-y-2.5 relative bg-[#F8FAFC]/60">
                     <button type="button" onClick={() => setSizeVariantRows(r => r.filter((_, i) => i !== idx))}
-                      className="absolute top-3 right-3 w-6 h-6 flex items-center justify-center text-gray-700 hover:text-red-500 hover:bg-red-500/10 rounded-lg transition-all">
+                      className="absolute top-3 right-3 w-6 h-6 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all">
                       <X className="w-3.5 h-3.5" />
                     </button>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[9px] font-bold uppercase tracking-widest text-gray-600 block mb-1">Label</label>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Label</label>
                         <input
                           type="text"
                           value={row.label}
                           onChange={e => setSizeVariantRows(r => r.map((x, i) => i === idx ? { ...x, label: e.target.value } : x))}
                           placeholder="100g, 200g, 500g…"
-                          className="w-full px-3 py-2 bg-[#F4F6FB] border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-gray-700"
+                          className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-slate-400"
                         />
                       </div>
                       <div>
-                        <label className="text-[9px] font-bold uppercase tracking-widest text-gray-600 block mb-1">Price ₹</label>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Price ₹</label>
                         <input
                           type="number"
                           value={row.price}
                           onChange={e => setSizeVariantRows(r => r.map((x, i) => i === idx ? { ...x, price: e.target.value } : x))}
                           placeholder="optional"
-                          className="w-full px-3 py-2 bg-[#F4F6FB] border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-gray-700"
+                          className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-slate-800 text-xs focus:outline-none focus:border-amber-500/50 transition-all placeholder:text-slate-400"
                         />
                       </div>
                     </div>
@@ -498,7 +526,7 @@ export default function AdminProductFormPage() {
                 <button
                   type="button"
                   onClick={() => setSizeVariantRows(r => [...r, { label: '', price: '' }])}
-                  className="w-full py-4 border-2 border-dashed border-slate-200 rounded-2xl text-gray-600 hover:text-amber-500 hover:border-amber-500/30 hover:bg-amber-500/5 transition-all text-xs font-bold flex items-center justify-center gap-2"
+                  className="w-full py-3.5 border-2 border-dashed border-slate-200 rounded-xl text-slate-500 hover:text-[#B8903E] hover:border-amber-500/40 hover:bg-amber-50/40 transition-all text-xs font-semibold flex items-center justify-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
                   {sizeVariantRows.length === 0 ? 'Add variant' : 'Add another'}
@@ -527,27 +555,25 @@ export default function AdminProductFormPage() {
             const outOfStock = combos.filter(c => (inventoryMap[c.key] ?? 0) === 0).length
 
             return (
-              <section className="bg-white border border-slate-200 rounded-3xl overflow-hidden group relative">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 blur-3xl -mr-16 -mt-16 group-hover:bg-amber-500/10 transition-colors" />
-
+              <section className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] relative">
                 {/* Header */}
-                <div className="flex items-center justify-between px-8 py-5 border-b border-slate-200 bg-[#F4F6FB]">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-[#F8FAFC]">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center justify-center">
-                      <Boxes className="w-4 h-4 text-amber-400" />
+                    <div className="w-8 h-8 bg-amber-50 border border-amber-200/70 rounded-xl flex items-center justify-center">
+                      <Boxes className="w-4 h-4 text-[#B8903E]" />
                     </div>
                     <div>
-                      <h2 className="text-sm font-black text-slate-900">Inventory Management</h2>
-                      <p className="text-[10px] text-gray-600 mt-0.5">
-                        {combos.length} variant{combos.length !== 1 ? 's' : ''} &nbsp;·&nbsp;
-                        <span className="text-amber-400">{totalStock} total stock</span>
-                        {outOfStock > 0 && <span className="text-red-400 ml-2">· {outOfStock} out of stock</span>}
+                      <h2 className="text-sm font-semibold text-slate-900">Inventory Management</h2>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {combos.length} variant{combos.length !== 1 ? 's' : ''} ·{' '}
+                        <span className="text-[#B8903E] font-medium">{totalStock} total stock</span>
+                        {outOfStock > 0 && <span className="text-red-500 ml-2">· {outOfStock} out of stock</span>}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
                     {inventoryMsg && (
-                      <span className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${inventoryMsg.type === 'ok' ? 'text-green-400 bg-green-500/10 border-green-500/20' : 'text-red-400 bg-red-500/10 border-red-500/20'}`}>
+                      <span className={`text-xs font-semibold px-3 py-1.5 rounded-xl border ${inventoryMsg.type === 'ok' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-red-700 bg-red-50 border-red-200'}`}>
                         {inventoryMsg.text}
                       </span>
                     )}
@@ -556,13 +582,13 @@ export default function AdminProductFormPage() {
                         type="button"
                         onClick={handleSaveInventory}
                         disabled={inventorySaving}
-                        className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-black rounded-xl transition-all"
+                        className="flex items-center gap-1.5 px-3.5 h-8 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-xs font-semibold rounded-lg transition-all cursor-pointer"
                       >
                         {inventorySaving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
                         Save Stock
                       </button>
                     ) : (
-                      <span className="text-[10px] text-gray-500 font-semibold italic bg-gray-900/50 border border-slate-200/80 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-[11px] text-slate-500 italic bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg">
                         Saved automatically with product
                       </span>
                     )}
@@ -570,14 +596,14 @@ export default function AdminProductFormPage() {
                 </div>
 
                 {/* Matrix Table */}
-                <div className="p-6 overflow-x-auto">
+                <div className="p-5 overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200">
-                        {sizes.length > 0 && <th className="text-left pb-3 pr-4 text-[10px] font-black uppercase tracking-widest text-gray-600">Size</th>}
-                        {colors.length > 0 && <th className="text-left pb-3 pr-4 text-[10px] font-black uppercase tracking-widest text-gray-600">Color</th>}
-                        <th className="text-left pb-3 pr-4 text-[10px] font-black uppercase tracking-widest text-gray-600">Stock</th>
-                        <th className="text-left pb-3 text-[10px] font-black uppercase tracking-widest text-gray-600">Status</th>
+                        {sizes.length > 0 && <th className="text-left pb-3 pr-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Size</th>}
+                        {colors.length > 0 && <th className="text-left pb-3 pr-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Color</th>}
+                        <th className="text-left pb-3 pr-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Stock</th>
+                        <th className="text-left pb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/50">
@@ -649,14 +675,14 @@ export default function AdminProductFormPage() {
         </div>
 
         {/* Sidebar Controls */}
-        <div className="space-y-8">
+        <div className="space-y-5">
           {/* Status & Visibility */}
-          <section className="bg-white border border-slate-200 rounded-3xl p-6">
-            <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-6">Status</h2>
+          <section className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <h2 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Status</h2>
             
-            <div className="space-y-4">
-              <label className="flex items-center justify-between p-4 bg-[#F4F6FB] border border-slate-200 rounded-2xl cursor-pointer group">
-                <span className="text-sm font-semibold text-slate-800">Active Status</span>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-slate-200 rounded-xl cursor-pointer group">
+                <span className="text-[13px] font-medium text-slate-800">Active Status</span>
                 <AdminSelect
                   value={form.status}
                   onChange={val => setForm(f => ({ ...f, status: val as 'active' | 'inactive' }))}
@@ -674,9 +700,9 @@ export default function AdminProductFormPage() {
                 ].map((toggle) => (
                   <label 
                     key={toggle.key}
-                    className="flex items-center justify-between p-4 bg-[#F4F6FB] border border-slate-200 rounded-2xl cursor-pointer hover:border-amber-500/20 transition-all"
+                    className="flex items-center justify-between p-3.5 bg-[#F8FAFC] border border-slate-200 rounded-xl cursor-pointer hover:border-amber-500/30 transition-all"
                   >
-                    <span className="text-sm font-semibold text-slate-800">{toggle.label}</span>
+                    <span className="text-[13px] font-medium text-slate-800">{toggle.label}</span>
                     <div className="relative inline-flex items-center cursor-pointer">
                       <input 
                         type="checkbox" 
@@ -684,7 +710,7 @@ export default function AdminProductFormPage() {
                         onChange={e => setForm(f => ({ ...f, [toggle.key]: e.target.checked }))}
                         className="sr-only peer"
                       />
-                      <div className="w-10 h-5 bg-gray-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                      <div className="w-10 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
                     </div>
                   </label>
                 ))}
@@ -695,8 +721,8 @@ export default function AdminProductFormPage() {
           </section>
 
           {/* Image Upload */}
-          <section className="bg-white border border-slate-200 rounded-3xl p-6">
-            <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-6">Image</h2>
+          <section className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <h2 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-4">Image</h2>
             
             <div className="space-y-4">
               {form.image ? (
@@ -756,12 +782,12 @@ export default function AdminProductFormPage() {
           </section>
 
           {/* Gallery Images */}
-          <section className="bg-white border border-slate-200 rounded-3xl p-6">
+          <section className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                <Images className="w-4 h-4" /> Gallery
+              <h2 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                <Images className="w-3.5 h-3.5" /> Gallery
               </h2>
-              <span className="text-[10px] text-gray-600">{gallery.length}/6</span>
+              <span className="text-[11px] text-slate-400">{gallery.length}/6</span>
             </div>
 
             {/* Gallery grid */}

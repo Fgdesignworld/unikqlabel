@@ -101,18 +101,18 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 pb-20 lg:pb-0">
+    <div className="max-w-6xl mx-auto space-y-5 animate-in fade-in duration-500 pb-16 lg:pb-0">
       
       {/* Header & Refresh */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-          <p className="text-xs text-slate-400 mt-0.5">Welcome back — here's what's happening.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
+          <p className="text-[13px] text-slate-500 mt-0.5">Welcome back — here's what's happening.</p>
         </div>
         <button
           onClick={handleRefresh}
           disabled={refreshing}
-          className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-slate-500 hover:text-slate-800 hover:border-slate-300 hover:shadow-sm transition-all text-xs font-semibold shadow-sm"
+          className="flex items-center gap-2 px-3.5 h-9 bg-white border border-slate-200 rounded-xl text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:shadow-sm transition-all text-xs font-semibold shadow-sm"
         >
           <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
           <span className="hidden sm:inline">Refresh</span>
@@ -120,28 +120,28 @@ export default function AdminDashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {statCards.map((stat) => (
-          <div key={stat.label} className="bg-white border border-slate-200/80 rounded-2xl p-4 md:p-6 hover:shadow-md hover:border-slate-300 transition-all duration-200 group shadow-sm">
-            <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl flex items-center justify-center mb-3 md:mb-4 transition-transform group-hover:scale-110 ${stat.color}`}>
-              <stat.icon className="w-5 h-5 md:w-6 md:h-6" />
+          <div key={stat.label} className="bg-white border border-slate-200/90 rounded-2xl p-4 hover:border-slate-300 transition-all duration-200 group shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 transition-transform group-hover:scale-105 ${stat.color}`}>
+              <stat.icon className="w-5 h-5" />
             </div>
-            <p className="text-xl md:text-3xl font-bold text-slate-900 tracking-tight">{stat.value}</p>
-            <p className="text-slate-400 text-[10px] md:text-xs font-black uppercase tracking-widest mt-1 md:mt-2">{stat.label}</p>
+            <p className="text-xl font-bold text-slate-900 tracking-tight tabular-nums leading-tight">{stat.value}</p>
+            <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider mt-1">{stat.label}</p>
           </div>
         ))}
       </div>
 
       {/* Chart & Recent Orders Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         
         {/* Chart Column (Takes 2 columns on XL) */}
         <div className="xl:col-span-2">
-          <div className="bg-white border border-slate-200/80 rounded-[2rem] overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-            <div className="p-5 md:p-6 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+          <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <div className="px-5 py-4 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between">
               <div>
-                <h2 className="text-sm md:text-base font-bold text-slate-800 uppercase tracking-widest">Growth Analytics</h2>
-                <p className="text-[10px] text-slate-400 mt-0.5 uppercase font-medium">Last 14 days activity</p>
+                <h2 className="text-sm font-semibold text-slate-900">Growth Analytics</h2>
+                <p className="text-[11px] text-slate-400 mt-0.5">Last 14 days activity</p>
               </div>
               <div className="flex items-center gap-4 text-[10px] font-bold text-gray-500">
                 <span className="flex items-center gap-1.5">
@@ -181,10 +181,10 @@ export default function AdminDashboard() {
 
         {/* Recent Orders Column (Takes 1 column on XL) */}
         <div className="xl:col-span-1">
-          <div className="bg-white border border-slate-200/80 rounded-[2rem] overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-            <div className="p-5 md:p-6 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
-              <h2 className="text-sm md:text-base font-bold text-slate-800 uppercase tracking-widest">Recent Activity</h2>
-              <Link to="/admin/orders" className="text-[10px] font-black uppercase tracking-widest text-[#C9A45C] hover:text-[#B8903E] transition-colors flex items-center">
+          <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <div className="px-5 py-4 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">Recent Activity</h2>
+              <Link to="/admin/orders" className="text-[11px] font-semibold uppercase tracking-wider text-[#B8903E] hover:text-[#926B22] transition-colors flex items-center">
                 View All <ChevronRight className="w-3 h-3 ml-0.5" />
               </Link>
             </div>

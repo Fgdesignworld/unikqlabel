@@ -90,15 +90,15 @@ export default function AdminDeliveryPage() {
     }
 
     return (
-        <div className="p-4 md:p-6 max-w-2xl space-y-6">
+        <div className="max-w-3xl space-y-5 pb-16">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900">Delivery Rules</h1>
-                    <p className="text-gray-500 text-sm mt-1">Configure minimum order & delivery fees</p>
+                    <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Delivery Rules</h1>
+                    <p className="text-slate-500 text-[13px] mt-0.5">Configure minimum order &amp; delivery fees</p>
                 </div>
                 <button onClick={handleSave} disabled={saving || !dirty}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-sm font-black rounded-xl transition-all">
+                    className="inline-flex items-center gap-2 px-4 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black text-[13px] font-semibold rounded-xl transition-all cursor-pointer">
                     {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                     Save Rules
                 </button>

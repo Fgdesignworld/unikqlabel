@@ -135,7 +135,7 @@ function ConfirmationDialog({
         className="w-full max-w-sm bg-slate-50/95 border border-[#C9A45C]/20 rounded-2xl p-6 shadow-2xl shadow-[#C9A45C]/5 backdrop-blur-md"
         onClick={e => e.stopPropagation()}
       >
-        <h2 className="text-slate-900 font-black text- mb-2 tracking-wide font-sans">{title}</h2>
+        <h2 className="text-slate-900 font-bold text-base mb-2">{title}</h2>
         <p className="text-gray-400 text-sm mb-6 leading-relaxed">{message}</p>
         <div className="flex gap-3">
           <button
@@ -249,7 +249,7 @@ function ReviewFormModal({ mode, initial, products, onClose, onSaved }: ReviewFo
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-slate-900 font-black text- tracking-wide font-sans">
+          <h2 className="text-slate-900 font-bold text-base">
             {mode === 'create' ? 'Add Review' : 'Edit Review'}
           </h2>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-400 transition-all">
@@ -486,23 +486,23 @@ export default function AdminReviewsPage() {
   const revPaginated = reviews.slice((revPage - 1) * REV_PER_PAGE, revPage * REV_PER_PAGE)
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Reviews</h1>
-          <p className="text-gray-500 text-sm mt-0.5">Manage customer product reviews</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Reviews</h1>
+          <p className="text-slate-500 text-[13px] mt-0.5">Manage customer product reviews</p>
         </div>
         <div className="flex items-center gap-3">
           {counts.pending > 0 && (
-            <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-500/5 border border-amber-500/20 px-3 py-1.5 rounded-xl">
+            <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-medium">
               <Filter className="w-3.5 h-3.5" />
               {counts.pending} pending
             </div>
           )}
           <button
             onClick={() => setModal({ mode: 'create' })}
-            className="flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-black text-sm rounded-xl transition-all"
+            className="inline-flex items-center gap-2 px-4 h-10 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-[13px] rounded-xl transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Add Review
           </button>

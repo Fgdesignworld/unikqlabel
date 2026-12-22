@@ -33,6 +33,9 @@ export interface Product {
   totalStock?: number | null     // from API: null = no inventory configured
   variantInventory?: Array<{ size: string | null; color: string | null; stock: number }> | null
   numericId?: number             // raw DB id (slug is used as id above)
+  brandId?: number | null
+  brandName?: string | null
+  brandSlug?: string | null
 }
 
 export const products: Product[] = [

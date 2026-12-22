@@ -219,12 +219,12 @@ export default function AdminNotificationsPage() {
   }
 
   return (
-    <div className="space-y-5 pb-24 lg:pb-6 animate-in fade-in duration-500">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16 lg:pb-0 animate-in fade-in duration-500">
       {/* Page Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-0.5">Admin Panel</p>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900">Notifications</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B8903E] mb-0.5">Admin Panel</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Notifications</h1>
           <p className="text-gray-500 text-xs mt-0.5">{notifications.length} total · {unreadCount} unread</p>
         </div>
         <div className="flex items-center gap-2">

@@ -5,289 +5,163 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   MessageSquare, Search, X, Phone, Mail, Download,
   RefreshCw, SlidersHorizontal, ChevronLeft, ChevronRight,
-  CheckCircle, Clock, Star, Flame, Minus, Eye,
-  Trash2, TrendingUp, Users, Calendar, BarChart3,
+  CheckCircle, Star, Flame, Eye,
+  Trash2, Users, Calendar,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useSettings } from '@/context/settings-context'
 import {
   leadService,
-  type Lead, type LeadStats, type UpcomingFollowup, type DailyStat,
+  type Lead, type LeadStats, type UpcomingFollowup,
 } from '@/services/leadService'
-import LeadDetailPanel from './LeadDetailPanel'
+import { fmtDate } from '../orders/shared'
+import LeadDetailPanel, {
+  WAIcon,
+  INQUIRY_LABELS,
+  LeadStatusBadge,
+  LeadScoreBadge,
+} from './LeadDetailPanel'
 
-// â”€â”€â”€ Inline WhatsApp icon â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function WAIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-    </svg>
-  )
-}
-
-// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const STATUS_META: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ElementType }> = {
-  new:       { label: 'New',       color: 'text-blue-400',  bg: 'bg-blue-500/10',  border: 'border-blue-500/20',  icon: Star        },
-  contacted: { label: 'Contacted', color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/20', icon: Clock       },
-  converted: { label: 'Converted', color: 'text-green-400', bg: 'bg-green-500/10', border: 'border-green-500/20', icon: CheckCircle },
-  closed:    { label: 'Closed',    color: 'text-gray-400',  bg: 'bg-gray-500/10',  border: 'border-gray-500/20',  icon: Minus       },
-}
-
-const SCORE_META: Record<string, { label: string; color: string; bg: string; border: string; Icon: React.ElementType }> = {
-  hot:  { label: 'Hot',  color: 'text-red-400',   bg: 'bg-red-500/10',   border: 'border-red-500/20',   Icon: Flame       },
-  warm: { label: 'Warm', color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/20', Icon: TrendingUp  },
-  cold: { label: 'Cold', color: 'text-sky-300',   bg: 'bg-sky-500/10',   border: 'border-sky-500/20',   Icon: Minus       },
-}
-
+// ─── Constants ────────────────────────────────────────────────────────────────
 const FOLLOWUP_TYPE_META: Record<string, { label: string; color: string; Icon: React.ElementType }> = {
-  call:     { label: 'Call',     color: 'text-blue-400',   Icon: Phone         },
-  whatsapp: { label: 'WhatsApp', color: 'text-green-400',  Icon: WAIcon as any },
-  email:    { label: 'Email',    color: 'text-purple-400', Icon: Mail          },
-  meeting:  { label: 'Meeting',  color: 'text-amber-400',  Icon: Users         },
-  note:     { label: 'Note',     color: 'text-gray-400',   Icon: MessageSquare },
+  call:     { label: 'Call',     color: 'text-blue-700',    Icon: Phone         },
+  whatsapp: { label: 'WhatsApp', color: 'text-emerald-700', Icon: WAIcon as any },
+  email:    { label: 'Email',    color: 'text-purple-700',  Icon: Mail          },
+  meeting:  { label: 'Meeting',  color: 'text-[#926B22]',   Icon: Users         },
+  note:     { label: 'Note',     color: 'text-slate-600',   Icon: MessageSquare },
 }
 
-const INQUIRY_LABELS: Record<string, string> = {
-  order: 'Place Order', bulk: 'Bulk / Wholesale',
-  custom_design: 'Custom Design', support: 'Support', other: 'Other',
-}
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
 function fmtDayLabel(dateStr: string, index: number): string {
   if (index === 0) return 'Today'
   if (index === 1) return 'Tomorrow'
   return new Date(dateStr).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 
-// â”€â”€â”€ Stat Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function StatCard({ label, value, icon: Icon, color, bg, border, sub }: {
+// ─── Stat Card ────────────────────────────────────────────────────────────────
+function StatCard({ label, value, icon: Icon, color, bg, sub }: {
   label: string; value: number | string; icon: React.ElementType
-  color: string; bg: string; border: string; sub?: string
+  color: string; bg: string; sub?: string
 }) {
   return (
-    <div className={cn('bg-white border rounded-2xl p-4 md:p-5', border)}>
-      <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center mb-3', bg)}>
+    <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-center gap-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center shrink-0', bg)}>
         <Icon className={cn('w-5 h-5', color)} />
       </div>
-      <p className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">{value}</p>
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mt-0.5">{label}</p>
-      {sub && <p className="text-[9px] text-gray-600 mt-1">{sub}</p>}
-    </div>
-  )
-}
-
-// â”€â”€â”€ Badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function StatusBadge({ status }: { status: string }) {
-  const m = STATUS_META[status] || STATUS_META.new
-  const Icon = m.icon
-  return (
-    <span className={cn('inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border', m.color, m.bg, m.border)}>
-      <Icon className="w-3 h-3" />{m.label}
-    </span>
-  )
-}
-
-function ScoreBadge({ score }: { score: string }) {
-  const m = SCORE_META[score] || SCORE_META.cold
-  const Icon = m.Icon
-  return (
-    <span className={cn('inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border', m.color, m.bg, m.border)}>
-      <Icon className="w-3 h-3" />{m.label}
-    </span>
-  )
-}
-
-// â”€â”€â”€ Daily Activity Chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function DailyChart({ data, loading }: { data: DailyStat[]; loading: boolean }) {
-  const maxCount = useMemo(() => Math.max(...data.map(d => d.count), 1), [data])
-  const total    = useMemo(() => data.reduce((a, b) => a + b.count, 0), [data])
-  const [hovered, setHovered] = useState<string | null>(null)
-  const today = new Date().toISOString().split('T')[0]
-  
-  // Find hovered data item only when needed
-  const hoveredData = useMemo(() => 
-    hovered ? data.find(d => d.date === hovered) : null,
-    [hovered, data]
-  )
-
-  if (loading || data.length === 0) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 h-[110px] flex items-center justify-center">
-        {loading
-          ? <div className="animate-spin w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full" />
-          : <p className="text-xs text-gray-600">No chart data yet</p>}
-      </div>
-    )
-  }
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 md:p-5">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="w-4 h-4 text-amber-400" />
-          <p className="text-xs font-black text-slate-700">Daily Leads</p>
-          <span className="text-[10px] text-gray-600">Last {data.length} days</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {hoveredData && (
-            <span className="px-2.5 py-1 bg-amber-500/15 border border-amber-500/25 rounded-full text-amber-400 text-[10px] font-bold">
-              {new Date(hoveredData.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: {hoveredData.count} lead{hoveredData.count !== 1 ? 's' : ''}
-            </span>
-          )}
-          <span className="text-xs font-black text-slate-700">{total}</span>
-          <span className="text-xs text-gray-600">total</span>
-        </div>
-      </div>
-
-      {/* Bars - optimized to prevent flicker */}
-      <div className="flex items-end gap-[3px] h-12">
-        {data.map((d) => {
-          const pct     = Math.max(4, Math.round((d.count / maxCount) * 100))
-          const isToday = d.date === today
-          const isHov   = hovered === d.date
-          return (
-            <div
-              key={d.date}
-              className="flex-1 h-full flex flex-col justify-end relative group cursor-pointer"
-              onMouseEnter={() => setHovered(d.date)}
-              onMouseLeave={() => setHovered(null)}
-              style={{ userSelect: 'none' }}
-            >
-              <div
-                className={cn(
-                  'w-full rounded-t-sm transition-all duration-75',
-                  d.count === 0
-                    ? 'bg-gray-800/40'
-                    : isToday
-                      ? isHov ? 'bg-amber-300 shadow-lg shadow-amber-400/20' : 'bg-amber-400'
-                      : isHov ? 'bg-amber-500/90 shadow-lg shadow-amber-500/20' : 'bg-amber-500/35'
-                )}
-                style={{ height: d.count === 0 ? '3px' : `${pct}%` }}
-              />
-            </div>
-          )
-        })}
-      </div>
-
-      {/* X-axis: first + last label */}
-      <div className="flex justify-between mt-1.5 pointer-events-none">
-        <span className="text-[9px] text-gray-700">
-          {new Date(data[0]?.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-        </span>
-        <span className="text-[9px] text-amber-500/60 font-bold">Today</span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <p className="text-xl font-bold text-slate-900 tracking-tight tabular-nums leading-tight mt-0.5">{value}</p>
+        {sub && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{sub}</p>}
       </div>
     </div>
   )
 }
 
-// â”€â”€â”€ Followup Card (for 7-day tab) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Followup Card (for 7-day tab) ────────────────────────────────────────────
 function FollowupCard({ fu, onView }: { fu: UpcomingFollowup; onView: (id: number) => void }) {
-  const tm   = FOLLOWUP_TYPE_META[fu.type] || FOLLOWUP_TYPE_META.note
+  const tm = FOLLOWUP_TYPE_META[fu.type] || FOLLOWUP_TYPE_META.note
   const TIcon = tm.Icon as any
   const waNum = String(fu.phone).replace(/\D/g, '')
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col gap-3 p-4 bg-white border border-slate-200 rounded-2xl hover:border-amber-500/20 transition-all"
+      className="flex flex-col gap-3 p-4 bg-white border border-slate-200/90 rounded-2xl hover:border-amber-300 transition-colors"
     >
       <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-          <span className="text-xs font-black text-amber-400">{fu.name[0]?.toUpperCase()}</span>
+        <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center shrink-0">
+          <span className="text-xs font-bold text-[#926B22]">{fu.name[0]?.toUpperCase()}</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-bold text-slate-800">{fu.name}</span>
-            <StatusBadge status={fu.status} />
-            <ScoreBadge  score={fu.lead_score} />
+            <span className="text-sm font-bold text-slate-900">{fu.name}</span>
+            <LeadStatusBadge status={fu.status} />
+            <LeadScoreBadge score={fu.lead_score} />
           </div>
-          <div className="flex items-center gap-3 mt-0.5">
-            <span className="text-xs text-gray-500">{fu.phone}</span>
-            <span className={cn('flex items-center gap-1 text-[10px] font-bold', tm.color)}>
+          <div className="flex items-center gap-3 mt-1 flex-wrap">
+            <span className="text-xs text-slate-500">{fu.phone}</span>
+            <span className={cn('inline-flex items-center gap-1 text-[11px] font-semibold', tm.color)}>
               <TIcon className="w-3 h-3" />{tm.label}
             </span>
-            <span className="text-[10px] text-gray-600">{INQUIRY_LABELS[fu.inquiry_type] || fu.inquiry_type}</span>
+            <span className="text-[11px] text-slate-500 bg-slate-100 border border-slate-200/70 px-2 py-0.5 rounded-full">
+              {INQUIRY_LABELS[fu.inquiry_type] || fu.inquiry_type}
+            </span>
           </div>
         </div>
       </div>
 
       {/* Notes */}
-      <p className="text-xs text-gray-400 leading-relaxed line-clamp-2 bg-white/[0.025] rounded-xl px-3 py-2 border border-white/[0.04]">
+      <p className="text-xs text-slate-700 leading-relaxed line-clamp-2 bg-[#F8FAFC] rounded-xl px-3 py-2 border border-slate-200/80">
         {fu.notes}
       </p>
 
       {/* Actions */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <a
           href={`https://wa.me/${waNum}?text=${encodeURIComponent(`Hi ${fu.name}! Following up on your ${INQUIRY_LABELS[fu.inquiry_type] || fu.inquiry_type} inquiry.`)}`}
           target="_blank" rel="noreferrer"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#25D366]/10 border border-[#25D366]/20 text-[#25D366] hover:bg-[#25D366]/18 transition-colors"
+          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100/70 transition-colors"
         >
-          <WAIcon className="w-3 h-3" /> WhatsApp
+          <WAIcon className="w-3.5 h-3.5" /> WhatsApp
         </a>
         <a
           href={`tel:${fu.phone}`}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/18 transition-colors"
+          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100/70 transition-colors"
         >
-          <Phone className="w-3 h-3" /> Call
+          <Phone className="w-3.5 h-3.5" /> Call
         </a>
         <button
           onClick={() => onView(fu.lead_id)}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/10 border border-amber-500/20 text-amber-400 hover:bg-amber-500/18 transition-colors"
+          className="ml-auto h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-200 text-[#926B22] hover:bg-amber-100/70 transition-colors"
         >
-          <Eye className="w-3 h-3" /> View Lead
+          <Eye className="w-3.5 h-3.5" /> View Lead
         </button>
       </div>
     </motion.div>
   )
 }
 
-// â”€â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main Page ────────────────────────────────────────────────────────────────
 export default function AdminLeadsPage() {
   const { settings } = useSettings()
   const [activeTab, setActiveTab] = useState<'leads' | 'followups'>('leads')
 
-  // â”€â”€ Lead list â”€â”€
-  const [leads, setLeads]         = useState<Lead[]>([])
-  const [stats, setStats]         = useState<LeadStats | null>(null)
-  const [total, setTotal]         = useState(0)
-  const [page, setPage]           = useState(1)
-  const [lastPage, setLastPage]   = useState(1)
-  const [loading, setLoading]     = useState(true)
+  // ── Lead list ──
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [stats, setStats] = useState<LeadStats | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [lastPage, setLastPage] = useState(1)
+  const [loading, setLoading] = useState(true)
   const [statsLoading, setStatsLoading] = useState(true)
 
-  const [search, setSearch]             = useState('')
+  const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [scoreFilter, setScoreFilter]   = useState('')
-  const [typeFilter, setTypeFilter]     = useState('')
-  const [showFilters, setShowFilters]   = useState(false)
+  const [scoreFilter, setScoreFilter] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
 
-  // â”€â”€ Chart + Followups â”€â”€
-  const [dailyData, setDailyData]         = useState<DailyStat[]>([])
-  const [chartLoading, setChartLoading]   = useState(true)
-  const [upcoming, setUpcoming]           = useState<Record<string, UpcomingFollowup[]>>({})
+  // ── Followups ──
+  const [upcoming, setUpcoming] = useState<Record<string, UpcomingFollowup[]>>({})
   const [upcomingLoading, setUpcomingLoading] = useState(true)
   const today = new Date().toISOString().split('T')[0]
-  const [activeDayTab, setActiveDayTab]   = useState<string>(today)
+  const [activeDayTab, setActiveDayTab] = useState<string>(today)
 
-  // â”€â”€ Detail / Delete â”€â”€
+  // ── Detail / Delete ──
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
-  const [deleteId, setDeleteId]         = useState<number | null>(null)
-  const [deleting, setDeleting]         = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const PER_PAGE = 20
 
-  // â”€â”€ Fetchers â”€â”€
+  // ── Fetchers ──
   const fetchLeads = useCallback(async (p = 1) => {
     setLoading(true)
     try {
       const params: Record<string, string | number> = { page: p, per_page: PER_PAGE }
-      if (statusFilter)  params.status       = statusFilter
-      if (scoreFilter)   params.lead_score   = scoreFilter
-      if (typeFilter)    params.inquiry_type = typeFilter
-      if (search)        params.search       = search
+      if (statusFilter) params.status = statusFilter
+      if (scoreFilter) params.lead_score = scoreFilter
+      if (typeFilter) params.inquiry_type = typeFilter
+      if (search) params.search = search
       const res = await leadService.getAll(params)
       setLeads(res.leads)
       setTotal(res.total)
@@ -303,15 +177,9 @@ export default function AdminLeadsPage() {
     setStatsLoading(false)
   }, [])
 
-  const fetchChart = useCallback(async () => {
-    setChartLoading(true)
-    try { setDailyData(await leadService.getDailyStats(14)) } catch {}
-    setChartLoading(false)
-  }, [])
-
   const fetchUpcoming = useCallback(async () => {
     setUpcomingLoading(true)
-    try { 
+    try {
       const data = await leadService.getUpcoming(7)
       setUpcoming(data || {})
     } catch (err) {
@@ -321,11 +189,10 @@ export default function AdminLeadsPage() {
     setUpcomingLoading(false)
   }, [])
 
-  useEffect(() => { fetchLeads(1)  }, [fetchLeads])
-  useEffect(() => { fetchStats()   }, [fetchStats])
-  useEffect(() => { fetchChart()   }, [fetchChart])
-  useEffect(() => { fetchUpcoming() }, [fetchUpcoming])  // with dependency for proper React patterns
-  
+  useEffect(() => { fetchLeads(1) }, [fetchLeads])
+  useEffect(() => { fetchStats() }, [fetchStats])
+  useEffect(() => { fetchUpcoming() }, [fetchUpcoming])
+
   // Real-time refresh: every 30 seconds to stay updated
   useEffect(() => {
     const interval = setInterval(() => {
@@ -342,7 +209,7 @@ export default function AdminLeadsPage() {
   }, [activeTab, fetchUpcoming])
 
   const handleRefreshAll = () => {
-    fetchLeads(page); fetchStats(); fetchChart(); fetchUpcoming()
+    fetchLeads(page); fetchStats(); fetchUpcoming()
   }
 
   const handleDelete = async () => {
@@ -365,9 +232,9 @@ export default function AdminLeadsPage() {
   }
 
   const clearFilters = () => { setSearch(''); setStatusFilter(''); setScoreFilter(''); setTypeFilter('') }
-  const hasFilters   = search || statusFilter || scoreFilter || typeFilter
+  const hasFilters = search || statusFilter || scoreFilter || typeFilter
 
-  // â”€â”€ 7-day tab data â”€â”€
+  // ── 7-day tab data ──
   const days7 = useMemo(() => {
     const result = []
     for (let i = 0; i < 7; i++) {
@@ -380,84 +247,86 @@ export default function AdminLeadsPage() {
     return result
   }, [upcoming])
 
-  const upcomingTotal  = useMemo(() => Object.values(upcoming).reduce((a, b) => a + b.length, 0), [upcoming])
+  const upcomingTotal = useMemo(() => Object.values(upcoming).reduce((a, b) => a + b.length, 0), [upcoming])
   const activeDayItems = upcoming[activeDayTab] ?? []
 
   return (
-    <div className="p-4 md:p-6 space-y-5">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16 lg:pb-0">
 
-      {/* â”€â”€ Header â”€â”€ */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-500/10 border border-amber-500/20">
-            <MessageSquare className="w-5 h-5 text-amber-400" />
+      {/* ── Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-5 h-[1.5px] bg-[#C59B3E]" />
+            <span className="text-[11px] font-semibold uppercase tracking-widest text-[#B8903E]">Admin Panel</span>
           </div>
-          <div>
-            <h1 className="text-xl font-black text-slate-900">Leads / Contacts</h1>
-            <p className="text-xs text-gray-500">{total} total leads</p>
-          </div>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Leads &amp; Contacts</h1>
+          <p className="text-[13px] text-slate-500 mt-0.5">{total} total leads{settings?.brand_name ? ` · ${settings.brand_name}` : ''}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <a
             href={leadService.exportUrl()}
             target="_blank" rel="noreferrer"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-green-400 bg-green-500/10 border border-green-500/20 hover:bg-green-500/15 transition-colors"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100/70 transition-colors"
           >
             <Download className="w-3.5 h-3.5" /> Export CSV
           </a>
-          <button onClick={handleRefreshAll} className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 transition-colors border border-slate-200">
-            <RefreshCw className="w-4 h-4 text-gray-400" />
+          <button
+            onClick={handleRefreshAll}
+            title="Refresh leads"
+            aria-label="Refresh leads"
+            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-50 transition-colors border border-slate-200 text-slate-600"
+          >
+            <RefreshCw className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* â”€â”€ Stats Row â”€â”€ */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard label="Total Leads" value={stats?.total           ?? 'â€”'} icon={Users}       color="text-amber-400"  bg="bg-amber-500/10"  border="border-amber-500/20" />
-        <StatCard label="New"         value={stats?.new_count       ?? 'â€”'} icon={Star}        color="text-blue-400"   bg="bg-blue-500/10"   border="border-blue-500/20"  />
-        <StatCard label="Hot Leads"   value={stats?.hot_count       ?? 'â€”'} icon={Flame}       color="text-red-400"    bg="bg-red-500/10"    border="border-red-500/20"   />
-        <StatCard label="Converted"   value={stats?.converted_count ?? 'â€”'} icon={CheckCircle} color="text-green-400"  bg="bg-green-500/10"  border="border-green-500/20" />
+      {/* ── Stats Row ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <StatCard label="Total Leads" value={statsLoading ? '—' : (stats?.total ?? 0)}           icon={Users}       color="text-[#B8903E]"   bg="bg-amber-50"   />
+        <StatCard label="New"         value={statsLoading ? '—' : (stats?.new_count ?? 0)}       icon={Star}        color="text-blue-600"    bg="bg-blue-50"    />
+        <StatCard label="Hot Leads"   value={statsLoading ? '—' : (stats?.hot_count ?? 0)}       icon={Flame}       color="text-red-600"     bg="bg-red-50"     />
+        <StatCard label="Converted"   value={statsLoading ? '—' : (stats?.converted_count ?? 0)} icon={CheckCircle} color="text-emerald-600" bg="bg-emerald-50" />
         <StatCard
           label="Today"
-          value={stats?.today_count ?? 'â€”'}
+          value={statsLoading ? '—' : (stats?.today_count ?? 0)}
           icon={Calendar}
-          color="text-purple-400" bg="bg-purple-500/10" border="border-purple-500/20"
+          color="text-purple-600"
+          bg="bg-purple-50"
           sub={upcomingTotal > 0 ? `${upcomingTotal} follow-up${upcomingTotal !== 1 ? 's' : ''} due` : undefined}
         />
       </div>
 
-      {/* â”€â”€ Daily Chart â”€â”€ */}
-      <DailyChart data={dailyData} loading={chartLoading} />
-
-      {/* â”€â”€ Main Tabs â”€â”€ */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+      {/* ── Main Tabs Card ── */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
 
         {/* Tab header */}
-        <div className="flex border-b border-slate-200">
+        <div className="flex bg-[#F8FAFC] border-b border-slate-200/80 px-2">
           {([
-            { key: 'leads',    label: 'All Leads',   Icon: Users,    badge: total },
+            { key: 'leads', label: 'All Leads', Icon: Users, badge: total },
             { key: 'followups', label: 'Follow-ups', Icon: Calendar, badge: upcomingTotal },
           ] as const).map(({ key, label, Icon, badge }) => (
             <button
               key={key}
               onClick={() => setActiveTab(key)}
               className={cn(
-                'flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 -mb-px',
+                'flex items-center gap-2 px-4 py-3 text-xs sm:text-sm font-semibold transition-all border-b-2 -mb-px',
                 activeTab === key
-                  ? 'text-amber-400 border-amber-400'
-                  : 'text-gray-500 border-transparent hover:text-gray-300'
+                  ? 'text-[#926B22] border-amber-500'
+                  : 'text-slate-500 border-transparent hover:text-slate-800'
               )}
             >
               <Icon className="w-4 h-4" />
               {label}
               {badge > 0 && (
                 <span className={cn(
-                  'text-[10px] px-2 py-0.5 rounded-full font-black',
+                  'text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums',
                   activeTab === key
-                    ? 'bg-amber-500/20 text-amber-400'
+                    ? 'bg-amber-100 text-[#926B22]'
                     : key === 'followups'
-                      ? 'bg-red-500/20 text-red-400'
-                      : 'bg-slate-100 border-slate-200 text-slate-500'
+                      ? 'bg-red-50 border border-red-200 text-red-700'
+                      : 'bg-slate-200/70 text-slate-600'
                 )}>
                   {badge}
                 </span>
@@ -466,32 +335,40 @@ export default function AdminLeadsPage() {
           ))}
         </div>
 
-        {/* â”€â”€ Content: All Leads â”€â”€ */}
+        {/* ── Content: All Leads ── */}
         {activeTab === 'leads' && (
           <div>
             {/* Filters bar */}
-            <div className="flex items-center gap-2 p-4 flex-wrap border-b border-slate-200/80">
+            <div className="flex items-center gap-2 p-3.5 flex-wrap bg-[#F8FAFC]/60 border-b border-slate-200/80">
               <div className="relative flex-1 min-w-48">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 <input
                   type="search"
-                  placeholder="Search name, phone, emailâ€¦"
+                  placeholder="Search name, phone, email…"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm bg-white border border-slate-200 text-slate-800 placeholder-slate-400 outline-none focus:border-amber-500/40"
+                  className="w-full h-9 pl-9 pr-4 rounded-lg text-sm bg-white border border-slate-200 text-slate-800 placeholder-slate-400 outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10"
                 />
               </div>
               <button
                 onClick={() => setShowFilters(v => !v)}
-                className={cn('flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold border transition-colors', showFilters ? 'bg-amber-500/15 border-amber-500/30 text-amber-500' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800')}
+                className={cn(
+                  'h-9 flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold border transition-colors',
+                  showFilters
+                    ? 'bg-amber-50 border-amber-300 text-[#926B22]'
+                    : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                )}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 Filters
-                {hasFilters && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                {hasFilters && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
               </button>
               {hasFilters && (
-                <button onClick={clearFilters} className="flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-500 bg-white border border-slate-300 hover:bg-slate-50 transition-colors">
-                  <X className="w-3 h-3" /> Clear
+                <button
+                  onClick={clearFilters}
+                  className="h-9 flex items-center gap-1 px-3 rounded-lg text-xs font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" /> Clear
                 </button>
               )}
             </div>
@@ -503,18 +380,26 @@ export default function AdminLeadsPage() {
                   initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                   className="overflow-hidden border-b border-slate-200/80"
                 >
-                  <div className="flex flex-wrap gap-4 p-4 bg-slate-50 border-b border-slate-200/80">
+                  <div className="flex flex-wrap gap-4 p-4 bg-[#F8FAFC]">
                     {[
-                      { label: 'Status',       items: ['', 'new', 'contacted', 'converted', 'closed'],          val: statusFilter, set: setStatusFilter, fmt: (s: string) => s || 'All' },
-                      { label: 'Score',        items: ['', 'hot', 'warm', 'cold'],                              val: scoreFilter,  set: setScoreFilter,  fmt: (s: string) => s || 'All' },
-                      { label: 'Inquiry Type', items: ['', 'order', 'bulk', 'custom_design', 'support', 'other'], val: typeFilter,   set: setTypeFilter,   fmt: (s: string) => s ? (INQUIRY_LABELS[s] || s) : 'All' },
+                      { label: 'Status', items: ['', 'new', 'contacted', 'converted', 'closed'], val: statusFilter, set: setStatusFilter, fmt: (s: string) => s || 'All' },
+                      { label: 'Score', items: ['', 'hot', 'warm', 'cold'], val: scoreFilter, set: setScoreFilter, fmt: (s: string) => s || 'All' },
+                      { label: 'Inquiry Type', items: ['', 'order', 'bulk', 'custom_design', 'support', 'other'], val: typeFilter, set: setTypeFilter, fmt: (s: string) => s ? (INQUIRY_LABELS[s] || s) : 'All' },
                     ].map(group => (
                       <div key={group.label}>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-2">{group.label}</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">{group.label}</p>
                         <div className="flex gap-1.5 flex-wrap">
                           {group.items.map(s => (
-                            <button key={s} onClick={() => group.set(s)}
-                              className={cn('px-3 py-1.5 rounded-lg text-xs font-bold border transition-all', group.val === s ? 'bg-amber-500/15 border-amber-500/30 text-amber-500' : 'bg-white border-slate-200 text-slate-500 hover:text-slate-800')}>
+                            <button
+                              key={s}
+                              onClick={() => group.set(s)}
+                              className={cn(
+                                'px-3 py-1 rounded-lg text-xs font-semibold capitalize border transition-all',
+                                group.val === s
+                                  ? 'bg-amber-50 border-amber-300 text-[#926B22]'
+                                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                              )}
+                            >
                               {group.fmt(s)}
                             </button>
                           ))}
@@ -529,18 +414,22 @@ export default function AdminLeadsPage() {
             {/* Lead table */}
             {loading ? (
               <div className="flex items-center justify-center py-16">
-                <div className="animate-spin w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full" />
+                <div className="animate-spin w-7 h-7 border-2 border-amber-500 border-t-transparent rounded-full" />
               </div>
             ) : leads.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 text-gray-600">
-                <MessageSquare className="w-10 h-10 mb-3 opacity-30" />
-                <p className="font-bold">No leads found</p>
-                {hasFilters && <button className="mt-2 text-xs text-amber-400 underline" onClick={clearFilters}>Clear filters</button>}
+              <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+                <MessageSquare className="w-10 h-10 mb-3 text-slate-300" />
+                <p className="font-semibold text-sm text-slate-700">No leads found</p>
+                {hasFilters && (
+                  <button className="mt-2 text-xs font-semibold text-[#926B22] hover:underline" onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                )}
               </div>
             ) : (
               <>
                 {/* ── Mobile card list (< md) ── */}
-                <div className="md:hidden divide-y divide-slate-200/60">
+                <div className="md:hidden divide-y divide-slate-200/80">
                   {leads.map((lead) => (
                     <div
                       key={lead.id}
@@ -549,44 +438,48 @@ export default function AdminLeadsPage() {
                     >
                       {/* Row 1: avatar + name + badges */}
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-                          <span className="text-sm font-black text-amber-400">{lead.name[0]?.toUpperCase()}</span>
+                        <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center shrink-0">
+                          <span className="text-xs font-bold text-[#926B22]">{lead.name[0]?.toUpperCase()}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-slate-800 leading-tight">{lead.name}</p>
-                          <p className="text-xs text-gray-500 mt-0.5">{lead.phone}</p>
-                          {lead.email && <p className="text-[10px] text-gray-600 mt-0.5 truncate">{lead.email}</p>}
+                          <p className="text-sm font-semibold text-slate-900 leading-tight truncate">{lead.name}</p>
+                          <p className="text-xs text-slate-500 mt-0.5">{lead.phone}</p>
+                          {lead.email && <p className="text-[11px] text-slate-500 mt-0.5 truncate">{lead.email}</p>}
                           <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                            <StatusBadge status={lead.status} />
-                            <ScoreBadge  score={lead.lead_score} />
-                            <span className="text-[10px] text-gray-500 bg-gray-800/60 px-2 py-0.5 rounded-full">
+                            <LeadStatusBadge status={lead.status} />
+                            <LeadScoreBadge score={lead.lead_score} />
+                            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-full">
                               {INQUIRY_LABELS[lead.inquiry_type] || lead.inquiry_type}
                             </span>
                           </div>
                         </div>
-                        <span className="text-[10px] text-gray-600 shrink-0 mt-0.5">{fmtDate(lead.created_at)}</span>
+                        <span className="text-[11px] text-slate-500 shrink-0 mt-0.5">{fmtDate(lead.created_at)}</span>
                       </div>
                       {/* Row 2: action buttons */}
-                      <div className="flex items-center gap-2 pl-13" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center gap-2 pl-12" onClick={e => e.stopPropagation()}>
                         <a
                           href={`https://wa.me/${String(lead.phone).replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${lead.name}!`)}`}
                           target="_blank" rel="noreferrer"
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-[#25D366] bg-[#25D366]/10 border border-[#25D366]/20"
+                          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200"
                         >
-                          <WAIcon className="w-3 h-3" /> WA
+                          <WAIcon className="w-3.5 h-3.5" /> WA
                         </a>
-                        <a href={`tel:${lead.phone}`} className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-blue-400 bg-blue-500/10 border border-blue-500/20">
-                          <Phone className="w-3 h-3" /> Call
+                        <a
+                          href={`tel:${lead.phone}`}
+                          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200"
+                        >
+                          <Phone className="w-3.5 h-3.5" /> Call
                         </a>
                         <button
                           onClick={() => setSelectedLead(lead)}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20"
+                          className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold text-[#926B22] bg-amber-50 border border-amber-200"
                         >
-                          <Eye className="w-3 h-3" /> View
+                          <Eye className="w-3.5 h-3.5" /> View
                         </button>
                         <button
                           onClick={() => setDeleteId(lead.id)}
-                          className="p-1.5 rounded-xl text-red-400 bg-red-500/10 border border-red-500/20 ml-auto"
+                          aria-label={`Delete ${lead.name}`}
+                          className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-red-600 bg-red-50 border border-red-200 ml-auto"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -599,9 +492,9 @@ export default function AdminLeadsPage() {
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full">
                     <thead>
-                      <tr className="border-b border-slate-200">
+                      <tr className="bg-[#F8FAFC] border-b border-slate-200/80">
                         {['Lead', 'Inquiry', 'Status', 'Score', 'Date', 'Actions'].map(h => (
-                          <th key={h} className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-gray-500">{h}</th>
+                          <th key={h} className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>
                         ))}
                       </tr>
                     </thead>
@@ -609,50 +502,65 @@ export default function AdminLeadsPage() {
                       {leads.map((lead) => (
                         <tr
                           key={lead.id}
-                          className="border-b border-slate-200/80 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="border-b border-slate-200/70 hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                           onClick={() => setSelectedLead(lead)}
                         >
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-                                <span className="text-xs font-black text-amber-400">{lead.name[0]?.toUpperCase()}</span>
+                              <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center shrink-0">
+                                <span className="text-xs font-bold text-[#926B22]">{lead.name[0]?.toUpperCase()}</span>
                               </div>
                               <div>
-                                <p className="text-sm font-bold text-slate-800">{lead.name}</p>
-                                <p className="text-xs text-gray-500">{lead.phone}</p>
-                                {lead.email && <p className="text-[10px] text-gray-600 flex items-center gap-1"><Mail className="w-2.5 h-2.5" />{lead.email}</p>}
+                                <p className="text-sm font-semibold text-slate-900">{lead.name}</p>
+                                <p className="text-xs text-slate-500">{lead.phone}</p>
+                                {lead.email && (
+                                  <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                    <Mail className="w-3 h-3 text-slate-400" />{lead.email}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="text-xs text-gray-400">{INQUIRY_LABELS[lead.inquiry_type] || lead.inquiry_type}</span>
+                            <span className="text-xs font-medium text-slate-700">{INQUIRY_LABELS[lead.inquiry_type] || lead.inquiry_type}</span>
                           </td>
-                          <td className="px-4 py-3"><StatusBadge status={lead.status} /></td>
-                          <td className="px-4 py-3"><ScoreBadge  score={lead.lead_score} /></td>
+                          <td className="px-4 py-3"><LeadStatusBadge status={lead.status} /></td>
+                          <td className="px-4 py-3"><LeadScoreBadge score={lead.lead_score} /></td>
                           <td className="px-4 py-3">
-                            <span className="text-xs text-gray-500">{fmtDate(lead.created_at)}</span>
+                            <span className="text-xs text-slate-500 whitespace-nowrap">{fmtDate(lead.created_at)}</span>
                           </td>
                           <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                             <div className="flex items-center gap-1.5">
                               <a
                                 href={`https://wa.me/${String(lead.phone).replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${lead.name}!`)}`}
                                 target="_blank" rel="noreferrer"
-                                className="p-1.5 rounded-lg text-[#25D366] bg-[#25D366]/10 hover:bg-[#25D366]/20 transition-colors"
+                                title="WhatsApp"
+                                aria-label={`WhatsApp ${lead.name}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-emerald-700 bg-emerald-50 border border-emerald-200/80 hover:bg-emerald-100/70 transition-colors"
                               >
                                 <WAIcon className="w-3.5 h-3.5" />
                               </a>
-                              <a href={`tel:${lead.phone}`} className="p-1.5 rounded-lg text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 transition-colors">
+                              <a
+                                href={`tel:${lead.phone}`}
+                                title="Call"
+                                aria-label={`Call ${lead.name}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-blue-700 bg-blue-50 border border-blue-200/80 hover:bg-blue-100/70 transition-colors"
+                              >
                                 <Phone className="w-3.5 h-3.5" />
                               </a>
                               <button
                                 onClick={() => setSelectedLead(lead)}
-                                className="p-1.5 rounded-lg text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+                                title="View lead details"
+                                aria-label={`View ${lead.name}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#926B22] bg-amber-50 border border-amber-200/80 hover:bg-amber-100/70 transition-colors"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={() => setDeleteId(lead.id)}
-                                className="p-1.5 rounded-lg text-red-400 bg-red-500/10 hover:bg-red-500/20 transition-colors"
+                                title="Delete lead"
+                                aria-label={`Delete ${lead.name}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-red-600 bg-red-50 border border-red-200/80 hover:bg-red-100/70 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -668,45 +576,61 @@ export default function AdminLeadsPage() {
 
             {/* Pagination */}
             {lastPage > 1 && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200">
-                <p className="text-xs text-gray-500">Page {page} of {lastPage}</p>
-                <div className="flex gap-2">
-                  <button disabled={page <= 1}        onClick={() => fetchLeads(page - 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-200 disabled:opacity-40 transition-colors"><ChevronLeft  className="w-4 h-4 text-slate-500" /></button>
-                  <button disabled={page >= lastPage} onClick={() => fetchLeads(page + 1)} className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-200 disabled:opacity-40 transition-colors"><ChevronRight className="w-4 h-4 text-slate-500" /></button>
+              <div className="flex items-center justify-between px-4 py-3 bg-[#F8FAFC] border-t border-slate-200/80">
+                <p className="text-xs font-medium text-slate-500">Page {page} of {lastPage}</p>
+                <div className="flex gap-1.5">
+                  <button
+                    disabled={page <= 1}
+                    onClick={() => fetchLeads(page - 1)}
+                    aria-label="Previous page"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-40 transition-colors text-slate-600"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    disabled={page >= lastPage}
+                    onClick={() => fetchLeads(page + 1)}
+                    aria-label="Next page"
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white border border-slate-200 hover:bg-slate-100 disabled:opacity-40 transition-colors text-slate-600"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {/* â”€â”€ Content: Follow-ups (7 days) â”€â”€ */}
+        {/* ── Content: Follow-ups (7 days) ── */}
         {activeTab === 'followups' && (
           <div>
             {/* 7-day strip */}
-            <div className="flex gap-2 p-4 overflow-x-auto border-b border-slate-200/80 scrollbar-none">
+            <div className="flex gap-2 p-4 overflow-x-auto bg-[#F8FAFC]/60 border-b border-slate-200/80 scrollbar-none">
               {days7.map((day) => {
-                const isActive   = activeDayTab === day.date
-                const hasDue     = day.count > 0
+                const isActive = activeDayTab === day.date
+                const hasDue = day.count > 0
                 return (
                   <button
                     key={day.date}
                     onClick={() => setActiveDayTab(day.date)}
                     className={cn(
-                      'flex flex-col items-center px-4 py-2.5 rounded-2xl shrink-0 border transition-all min-w-[82px]',
+                      'flex flex-col items-center px-4 py-2.5 rounded-xl shrink-0 border transition-all min-w-[84px]',
                       isActive
-                        ? 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                        ? 'bg-amber-50 border-amber-300 text-[#926B22]'
                         : hasDue
-                          ? 'bg-gray-100 border-slate-300 text-slate-600 hover:border-amber-500/20'
-                          : 'border-slate-200 text-gray-600 hover:text-gray-400 hover:border-slate-300'
+                          ? 'bg-white border-slate-200 text-slate-700 hover:border-amber-300'
+                          : 'bg-[#F8FAFC] border-slate-200/80 text-slate-500 hover:text-slate-700 hover:border-slate-300'
                     )}
                   >
-                    <span className="text-[11px] font-black whitespace-nowrap">{day.label}</span>
+                    <span className="text-[11px] font-semibold whitespace-nowrap">{day.label}</span>
                     <span
                       className={cn(
-                        'mt-1.5 min-w-[22px] h-5 rounded-full flex items-center justify-center text-[10px] font-black px-1.5',
-                        isActive   ? 'bg-amber-500 text-black' :
-                        hasDue     ? 'bg-red-500/25 border border-red-500/35 text-red-400' :
-                                     'text-gray-700'
+                        'mt-1.5 min-w-[22px] h-5 rounded-full flex items-center justify-center text-[11px] font-bold px-1.5 tabular-nums',
+                        isActive
+                          ? 'bg-amber-500 text-slate-950'
+                          : hasDue
+                            ? 'bg-red-50 border border-red-200 text-red-700'
+                            : 'text-slate-400'
                       )}
                     >
                       {day.count}
@@ -719,32 +643,32 @@ export default function AdminLeadsPage() {
             {/* Followup list with refresh */}
             <div className="p-4">
               <div className="flex items-center justify-between mb-4">
-                <p className="text-xs text-gray-500 font-black uppercase tracking-widest">
+                <p className="text-[11px] text-slate-500 font-semibold uppercase tracking-wider">
                   {activeDayItems.length} follow-up{activeDayItems.length !== 1 ? 's' : ''} · {days7.find(d => d.date === activeDayTab)?.label ?? activeDayTab}
                 </p>
                 <button
                   onClick={fetchUpcoming}
                   disabled={upcomingLoading}
-                  className="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-200 disabled:opacity-40 transition-colors"
+                  aria-label="Refresh follow-ups"
+                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors text-slate-600"
                 >
-                  <RefreshCw className={cn('w-3.5 h-3.5 text-slate-500', upcomingLoading && 'animate-spin')} />
+                  <RefreshCw className={cn('w-3.5 h-3.5', upcomingLoading && 'animate-spin')} />
                 </button>
               </div>
-              
+
               {upcomingLoading ? (
                 <div className="flex justify-center py-12">
                   <div className="animate-spin w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full" />
                 </div>
               ) : activeDayItems.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-gray-600">
-                  <Calendar className="w-10 h-10 mb-3 opacity-25" />
-                  <p className="font-bold text-sm">No follow-ups scheduled</p>
-                  <p className="text-xs text-gray-600 mt-1">for {days7.find(d => d.date === activeDayTab)?.label ?? activeDayTab}</p>
-                  <p className="text-[10px] text-gray-700 mt-3">Add a follow-up with a next date from any Lead detail panel</p>
+                <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+                  <Calendar className="w-10 h-10 mb-3 text-slate-300" />
+                  <p className="font-semibold text-sm text-slate-700">No follow-ups scheduled</p>
+                  <p className="text-xs text-slate-500 mt-1">for {days7.find(d => d.date === activeDayTab)?.label ?? activeDayTab}</p>
+                  <p className="text-[11px] text-slate-400 mt-2">Add a follow-up with a next date from any Lead detail panel</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-
                   {activeDayItems.map(fu => (
                     <FollowupCard
                       key={fu.id}
@@ -763,7 +687,7 @@ export default function AdminLeadsPage() {
         )}
       </div>
 
-      {/* â”€â”€ Lead Detail Panel â”€â”€ */}
+      {/* ── Lead Detail Panel ── */}
       <AnimatePresence>
         {selectedLead && (
           <LeadDetailPanel
@@ -774,28 +698,38 @@ export default function AdminLeadsPage() {
         )}
       </AnimatePresence>
 
-      {/* â”€â”€ Delete Confirm â”€â”€ */}
+      {/* ── Delete Confirm ── */}
       <AnimatePresence>
         {deleteId && (
           <motion.div
+            data-admin="true"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]"
             onClick={() => setDeleteId(null)}
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.94, opacity: 0 }}
               onClick={e => e.stopPropagation()}
-              className="bg-white border border-slate-200 rounded-2xl p-6 max-w-sm w-full"
+              className="bg-white border border-slate-200 rounded-2xl p-6 max-w-sm w-full shadow-2xl"
             >
-              <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mb-4">
-                <Trash2 className="w-5 h-5 text-red-400" />
+              <div className="w-11 h-11 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center mb-4">
+                <Trash2 className="w-5 h-5 text-red-600" />
               </div>
-              <h3 className="text-lg font-black text-slate-900 mb-1">Delete Lead?</h3>
-              <p className="text-sm text-gray-400 mb-5">This action cannot be undone.</p>
-              <div className="flex gap-3">
-                <button onClick={() => setDeleteId(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-slate-300 text-gray-400 hover:text-slate-900 transition-colors">Cancel</button>
-                <button onClick={handleDelete} disabled={deleting} className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-500 text-white disabled:opacity-60 transition-colors">
-                  {deleting ? 'Deletingâ€¦' : 'Delete'}
+              <h3 className="text-lg font-bold text-slate-900 mb-1">Delete Lead?</h3>
+              <p className="text-sm text-slate-600 mb-5">This action cannot be undone.</p>
+              <div className="flex gap-2.5">
+                <button
+                  onClick={() => setDeleteId(null)}
+                  className="flex-1 h-10 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="flex-1 h-10 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white disabled:opacity-60 transition-colors"
+                >
+                  {deleting ? 'Deleting…' : 'Delete'}
                 </button>
               </div>
             </motion.div>

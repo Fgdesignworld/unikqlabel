@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../models/Coupon.php';
+require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../middleware/auth.php';
 
 class CouponController {
@@ -23,17 +24,37 @@ class CouponController {
 
     /**
      * POST /api/coupons/validate
-     * Body: { code: string, cart_total: float }
+     * Body: { code: string, cart_total: float, items?: array }
      */
     public static function validateCoupon(): void {
         $input = json_decode(file_get_contents('php://input'), true);
 
         $code      = trim($input['code'] ?? '');
         $cartTotal = (float) ($input['cart_total'] ?? 0);
+        $rawItems  = $input['items'] ?? null;
 
         if (empty($code)) {
             self::error('Coupon code is required.');
             return;
+        }
+
+        $eligibleSubtotal = $cartTotal;
+
+        if (is_array($rawItems) && count($rawItems) > 0) {
+            try {
+                $db       = getDB();
+                $resolved = Order::resolveCartItemsAndDemands($db, $rawItems, false);
+                $cartTotal        = $resolved['subtotal'];
+                $eligibleSubtotal = $resolved['eligible_subtotal'];
+            } catch (Exception $e) {
+                self::error($e->getMessage());
+                return;
+            }
+
+            if ($eligibleSubtotal <= 0) {
+                self::error('Coupons cannot be applied to Combo Packs in your cart.');
+                return;
+            }
         }
 
         if ($cartTotal <= 0) {
@@ -48,17 +69,20 @@ class CouponController {
             return;
         }
 
-        $result = Coupon::validate($coupon, $cartTotal);
+        $result = Coupon::validate($coupon, $eligibleSubtotal);
 
         if (!$result['valid']) {
             self::error($result['message']);
             return;
         }
 
+        $overallFinal = round(max(0, $cartTotal - $result['discount_amount']), 2);
+
         self::ok([
-            'discount_amount' => $result['discount_amount'],
-            'final_total'     => $result['final_total'],
-            'coupon'          => $result['coupon'],
+            'discount_amount'   => $result['discount_amount'],
+            'eligible_subtotal' => round($eligibleSubtotal, 2),
+            'final_total'       => $overallFinal,
+            'coupon'            => $result['coupon'],
         ], $result['message']);
     }
 

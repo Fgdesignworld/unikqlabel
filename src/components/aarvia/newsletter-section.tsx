@@ -24,12 +24,12 @@ export function NewsletterSection() {
   }
 
   return (
-    <section className="py-20 lg:py-28" style={{ background: '#FDFBF7', borderTop: '1px solid rgba(200,169,107,0.15)' }}>
+    <section className="py-12 lg:py-16" style={{ background: '#FDFBF7', borderTop: '1px solid rgba(200,169,107,0.15)' }}>
       <div className="max-w-2xl mx-auto px-6 text-center">
         <motion.div
           initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }} transition={{ duration: 0.5 }}
-          className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-6"
+          className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
           style={{ background: 'rgba(31,77,58,0.07)', border: '1px solid rgba(200,169,107,0.2)' }}>
           <Leaf className="w-5 h-5" style={{ color: '#1F4D3A' }} />
         </motion.div>
@@ -53,7 +53,7 @@ export function NewsletterSection() {
         <motion.p
           initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }} transition={{ delay: 0.14, duration: 0.6 }}
-          className="text-sm leading-relaxed mb-10"
+          className="text-sm leading-relaxed mb-7"
           style={{ color: '#6B6B60', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
           Receive thoughtful ideas on healthier homes, conscious living, and new product launches.
         </motion.p>

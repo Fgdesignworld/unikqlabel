@@ -1,5 +1,6 @@
 import api from '@/lib/axios';
 import type { Product, SizeVariant, ColorVariant } from '@/data/products';
+import { fetchDedupedPublic, invalidatePublicCache, peekPublicCache, setPublicCache } from '@/lib/publicCache';
 
 export interface ProductVariant {
   weight: string;
@@ -12,6 +13,9 @@ export interface ApiProduct {
   slug: string;
   description: string | null;
   category: string;
+  brand_id?: number | null;
+  brand_name?: string | null;
+  brand_slug?: string | null;
   weight: string;
   price: number;
   discount_price: number | null;
@@ -52,16 +56,42 @@ function mapToProduct(p: ApiProduct): Product {
     totalStock: p.total_stock ?? undefined,
     variantInventory: p.variant_inventory ?? undefined,
     numericId: p.id,
+    brandId: p.brand_id ?? null,
+    brandName: p.brand_name ?? null,
+    brandSlug: p.brand_slug ?? null,
   };
 }
 
 export const productService = {
+  /** Synchronous cache read for instant storefront render */
+  peekPublicProducts(filters?: { category?: string; brand?: string; brand_id?: number }): Product[] | null {
+    const key = `products:list:${filters?.category || ''}:${filters?.brand || ''}:${filters?.brand_id || ''}`;
+    const raw = peekPublicCache<ApiProduct[]>(key) ?? (filters ? null : peekPublicCache<ApiProduct[]>('products:list:::'));
+    if (!raw) return null;
+    return raw.map(mapToProduct).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  },
+
+  /** Synchronous cache read for instant product detail render */
+  peekApiBySlug(slug: string): ApiProduct | null {
+    const direct = peekPublicCache<ApiProduct>(`product:slug:${slug}`);
+    if (direct) return direct;
+    const all = peekPublicCache<ApiProduct[]>('products:list:::');
+    return all?.find((p) => p.slug === slug) ?? null;
+  },
+
   /**
-   * Get all active products (public)
+   * Get all active products (public) — deduplicated & cached
    */
-  async getAll(): Promise<ApiProduct[]> {
-    const response = await api.get('/products');
-    return response.data.products;
+  async getAll(filters?: { category?: string; brand?: string; brand_id?: number }): Promise<ApiProduct[]> {
+    const params: Record<string, string | number> = {};
+    if (filters?.category) params.category = filters.category;
+    if (filters?.brand) params.brand = filters.brand;
+    if (filters?.brand_id) params.brand_id = filters.brand_id;
+    const key = `products:list:${filters?.category || ''}:${filters?.brand || ''}:${filters?.brand_id || ''}`;
+    return fetchDedupedPublic<ApiProduct[]>(key, async () => {
+      const response = await api.get('/products', { params });
+      return response.data.products;
+    });
   },
 
   /**
@@ -85,6 +115,7 @@ export const productService = {
    */
   async create(data: Partial<ApiProduct>): Promise<ApiProduct> {
     const response = await api.post('/admin/products', data);
+    invalidatePublicCache('product');
     return response.data.product;
   },
 
@@ -93,6 +124,7 @@ export const productService = {
    */
   async update(id: number, data: Partial<ApiProduct>): Promise<ApiProduct> {
     const response = await api.put(`/admin/products/${id}`, data);
+    invalidatePublicCache('product');
     return response.data.product;
   },
 
@@ -101,6 +133,7 @@ export const productService = {
    */
   async reorderProducts(items: { id: number; sort_order: number }[]): Promise<void> {
     await api.post('/admin/products/reorder', items);
+    invalidatePublicCache('product');
   },
 
   /**
@@ -108,6 +141,7 @@ export const productService = {
    */
   async delete(id: number): Promise<void> {
     await api.delete(`/admin/products/${id}`);
+    invalidatePublicCache('product');
   },
 
   /**
@@ -127,8 +161,8 @@ export const productService = {
   /**
    * Get all active products mapped to the frontend Product interface
    */
-  async getPublicProducts(): Promise<Product[]> {
-    const apiProducts = await this.getAll();
+  async getPublicProducts(filters?: { category?: string; brand?: string; brand_id?: number }): Promise<Product[]> {
+    const apiProducts = await this.getAll(filters);
     return apiProducts
       .map(mapToProduct)
       .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
@@ -155,8 +189,12 @@ export const productService = {
    */
   async getApiBySlug(slug: string): Promise<ApiProduct | null> {
     try {
-      const response = await api.get(`/products/${slug}`);
-      return response.data.product as ApiProduct;
+      return await fetchDedupedPublic<ApiProduct>(`product:slug:${slug}`, async () => {
+        const response = await api.get(`/products/${slug}`);
+        const prod = response.data.product as ApiProduct;
+        setPublicCache(`product:slug:${slug}`, prod);
+        return prod;
+      }, 0);
     } catch {
       const all = await this.getAll();
       return all.find(p => p.slug === slug) ?? null;

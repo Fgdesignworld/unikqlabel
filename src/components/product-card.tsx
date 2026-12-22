@@ -241,6 +241,11 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
 
       {/* Content */}
       <div className="p-3 md:p-4 flex flex-col flex-1 relative bg-[#F9F6F0]">
+        {product.brandName && (
+          <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#B8903E] mb-0.5">
+            {product.brandName}
+          </span>
+        )}
         <div className="flex items-start justify-between gap-1 md:gap-2 mb-1 md:mb-2">
           <div className="flex-1 min-w-0">
             <h3 className="font-serif text-sm md:text-base font-medium text-[#1F4D3A] group-hover:text-[#C8A96B] transition-colors line-clamp-1">
@@ -337,51 +342,54 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
           </div>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-[#1F4D3A]/5">
-          <div className="min-w-0">
-            {/* Low stock label — real-time: subtracts qty already in cart */}
-            {!isOOS && remainingStock !== null && remainingStock <= 10 && (
-              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#C8A96B]/10 text-[#C8A96B] border border-[#C8A96B]/20 mb-1">
-                Only {remainingStock} left
-              </div>
-            )}
-            <div className="flex items-baseline gap-1.5 flex-wrap">
-              <p className="text-[#1F4D3A] text-base md:text-lg font-serif font-semibold">{currency}{effectivePrice.toLocaleString('en-IN')}</p>
-              {showDiscount && (
-                <p className="text-[10px] md:text-xs line-through" style={{ color: '#888888' }}>{currency}{basePrice.toLocaleString('en-IN')}</p>
-              )}
+        <div className="mt-auto pt-2 border-t border-[#1F4D3A]/5 space-y-1.5">
+          {/* Low stock label — real-time: subtracts qty already in cart */}
+          {!isOOS && remainingStock !== null && remainingStock <= 10 && (
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap bg-amber-50 text-[#926213] border border-amber-200/80">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+              Only {remainingStock} left
             </div>
-            <p className="text-[9px] md:text-[10px] truncate" style={{ color: '#666666' }}>
-              {selectedColor ? selectedColor.color : (sizeVariants.length === 0 ? product.weight : '')}
-            </p>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <p className="text-[#1F4D3A] text-base md:text-lg font-serif font-semibold leading-tight">{currency}{effectivePrice.toLocaleString('en-IN')}</p>
+                {showDiscount && (
+                  <p className="text-[10px] md:text-xs line-through" style={{ color: '#888888' }}>{currency}{basePrice.toLocaleString('en-IN')}</p>
+                )}
+              </div>
+              <p className="text-[9px] md:text-[10px] truncate" style={{ color: '#666666' }}>
+                {selectedColor ? selectedColor.color : (sizeVariants.length === 0 ? product.weight : '')}
+              </p>
+            </div>
+            <motion.button
+              whileHover={isOOS ? {} : { scale: 1.05 }}
+              whileTap={isOOS ? {} : { scale: 0.95 }}
+              onClick={handleAddToCart}
+              disabled={isAdded || isOOS}
+              className={`shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 font-semibold rounded-full transition-all duration-300 text-[10px] tracking-wider uppercase relative z-20 cursor-pointer border ${
+                isOOS
+                  ? 'bg-gray-500 border-gray-500 text-white cursor-not-allowed opacity-60'
+                  : isAdded
+                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/10 border-emerald-600'
+                  : 'bg-[#1F4D3A] hover:bg-[#C8A96B] text-[#FDFBF7] hover:text-[#1F4D3A] shadow-md shadow-[#1F4D3A]/10 border-[#1F4D3A] hover:border-[#C8A96B]'
+              }`}
+            >
+              {isAdded ? (
+                <>
+                  <Check className="w-3 h-3" />
+                  Added
+                </>
+              ) : isOOS ? (
+                'SOLD OUT'
+              ) : (
+                <>
+                  <ShoppingBag className="w-3 h-3" />
+                  ADD
+                </>
+              )}
+            </motion.button>
           </div>
-          <motion.button
-            whileHover={isOOS ? {} : { scale: 1.05 }}
-            whileTap={isOOS ? {} : { scale: 0.95 }}
-            onClick={handleAddToCart}
-            disabled={isAdded || isOOS}
-            className={`flex items-center justify-center gap-1.5 px-4 py-2 font-semibold rounded-full transition-all duration-300 text-[10px] tracking-wider uppercase relative z-20 cursor-pointer border ${
-              isOOS
-                ? 'bg-gray-500 border-gray-500 text-white cursor-not-allowed opacity-60'
-                : isAdded
-                ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/10 border-emerald-600'
-                : 'bg-[#1F4D3A] hover:bg-[#C8A96B] text-[#FDFBF7] hover:text-[#1F4D3A] shadow-md shadow-[#1F4D3A]/10 border-[#1F4D3A] hover:border-[#C8A96B]'
-            }`}
-          >
-            {isAdded ? (
-              <>
-                <Check className="w-3 h-3" />
-                Added
-              </>
-            ) : isOOS ? (
-              'SOLD OUT'
-            ) : (
-              <>
-                <ShoppingBag className="w-3 h-3" />
-                ADD
-              </>
-            )}
-          </motion.button>
         </div>
       </div>
     </motion.div>

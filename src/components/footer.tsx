@@ -94,12 +94,12 @@ export function Footer() {
 
   return (
     <footer 
-      className="mx-4 lg:mx-8 mb-6 mt-16 rounded-[32px] md:rounded-[48px] overflow-hidden border border-[#C8A96B]/15 relative shadow-[0_20px_50px_rgba(0,0,0,0.18)]"
+      className="mx-3 sm:mx-4 lg:mx-8 mb-4 sm:mb-6 mt-6 sm:mt-10 rounded-[24px] md:rounded-[44px] overflow-hidden border border-[#C8A96B]/15 relative shadow-[0_20px_50px_rgba(0,0,0,0.18)]"
       style={{ background: '#0F241B' }}
     >
       {/* Inset elegant gold border framing patterns */}
-      <div className="absolute inset-3.5 md:inset-5 rounded-[22px] md:rounded-[38px] border border-[#C8A96B]/5 pointer-events-none z-0" />
-      <div className="absolute inset-4.5 md:inset-6 rounded-[20px] md:rounded-[36px] border border-[#C8A96B]/10 pointer-events-none z-0" />
+      <div className="absolute inset-2.5 md:inset-5 rounded-[18px] md:rounded-[38px] border border-[#C8A96B]/5 pointer-events-none z-0" />
+      <div className="absolute inset-3.5 md:inset-6 rounded-[16px] md:rounded-[36px] border border-[#C8A96B]/10 pointer-events-none z-0" />
 
       {/* ── Background Patterns ── */}
       <div className="absolute inset-0 opacity-[0.035] pointer-events-none" 
@@ -111,15 +111,15 @@ export function Footer() {
       <div className="absolute bottom-0 right-0 w-[450px] h-[450px] rounded-full blur-[150px] opacity-[0.05] pointer-events-none" style={{ background: '#C8A96B' }} />
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-20 pb-14 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-12 lg:gap-8">
+      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-12 pt-9 pb-7 md:pt-14 md:pb-10 relative z-10">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-5 gap-y-6 md:gap-8">
 
           {/* Brand & Social Column */}
-          <div className="md:col-span-2 lg:col-span-1 space-y-6 lg:pr-4">
+          <div className="col-span-2 lg:col-span-1 space-y-3.5 md:space-y-5 lg:pr-4">
             <Link to="/" className="flex items-center gap-2.5 group">
               {settings.logo_url && !logoError ? (
                 <img src={logoSrc} alt={siteName} onError={() => setLogoError(true)}
-                  className="h-10 w-auto object-contain transition-opacity duration-300 group-hover:opacity-85" style={{ filter: 'brightness(0) invert(1)' }} />
+                  className="h-9 md:h-10 w-auto object-contain transition-opacity duration-300 group-hover:opacity-85" style={{ filter: 'brightness(0) invert(1)' }} />
               ) : (
                 <div className="flex items-center gap-2">
                   <div className="w-8.5 h-8.5 rounded-full flex items-center justify-center"
@@ -133,13 +133,13 @@ export function Footer() {
               )}
             </Link>
             
-            <p className="text-xs leading-relaxed" style={{ color: 'rgba(253,251,247,0.55)', fontFamily: "'Plus Jakarta Sans',sans-serif", lineHeight: 1.8 }}>
+            <p className="text-[13px] md:text-sm leading-relaxed" style={{ color: 'rgba(253,251,247,0.72)', fontFamily: "'Plus Jakarta Sans',sans-serif", lineHeight: 1.65 }}>
               Premium natural wellness, inspired by nature's wisdom. Crafted for those who choose transparency, sustainability, and quality.
             </p>
 
             {/* Custom minimalist Social Links */}
             {socialLinks.length > 0 && (
-              <div className="flex items-center gap-2.5 pt-2">
+              <div className="flex items-center gap-2.5 pt-0.5">
                 {socialLinks.map(({ name, href, svg }) => (
                   <a 
                     key={name} 
@@ -172,13 +172,13 @@ export function Footer() {
           </div>
 
           {/* Explore Column */}
-          <div className="space-y-5">
-            <p className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: '#C8A96B' }}>Explore</p>
-            <ul className="space-y-3">
+          <div className="col-span-1 space-y-2.5 md:space-y-4">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase" style={{ color: '#C8A96B' }}>Explore</p>
+            <ul className="space-y-2 md:space-y-2.5">
               {LINKS_EXPLORE.map(l => (
                 <li key={l.name}>
-                  <Link to={l.href} className="text-xs transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block"
-                    style={{ color: 'rgba(253,251,247,0.6)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
+                  <Link to={l.href} className="text-[13.5px] sm:text-sm transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block py-0.5"
+                    style={{ color: 'rgba(253,251,247,0.78)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
                     {l.name}
                   </Link>
                 </li>
@@ -187,13 +187,13 @@ export function Footer() {
           </div>
 
           {/* Journal & Editorial Column */}
-          <div className="space-y-5">
-            <p className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: '#C8A96B' }}>Journal</p>
-            <ul className="space-y-3">
+          <div className="col-span-1 space-y-2.5 md:space-y-4">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase" style={{ color: '#C8A96B' }}>Journal</p>
+            <ul className="space-y-2 md:space-y-2.5">
               {LINKS_JOURNAL.map(l => (
                 <li key={l.name}>
-                  <Link to={l.href} className="text-xs transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block"
-                    style={{ color: 'rgba(253,251,247,0.6)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
+                  <Link to={l.href} className="text-[13.5px] sm:text-sm transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block py-0.5"
+                    style={{ color: 'rgba(253,251,247,0.78)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
                     {l.name}
                   </Link>
                 </li>
@@ -202,13 +202,13 @@ export function Footer() {
           </div>
 
           {/* Company Column */}
-          <div className="space-y-5">
-            <p className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: '#C8A96B' }}>Company</p>
-            <ul className="space-y-3">
+          <div className="col-span-2 lg:col-span-1 space-y-2.5 md:space-y-4 pt-1 lg:pt-0 border-t border-[#C8A96B]/10 lg:border-t-0">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase pt-3 lg:pt-0" style={{ color: '#C8A96B' }}>Company</p>
+            <ul className="grid grid-cols-2 lg:grid-cols-1 gap-x-5 gap-y-2 md:space-y-0.5">
               {LINKS_COMPANY.map(l => (
                 <li key={l.name}>
-                  <Link to={l.href} className="text-xs transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block"
-                    style={{ color: 'rgba(253,251,247,0.6)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
+                  <Link to={l.href} className="text-[13.5px] sm:text-sm transition-all duration-300 hover:text-[#C8A96B] hover:translate-x-1 inline-block py-0.5"
+                    style={{ color: 'rgba(253,251,247,0.78)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>
                     {l.name}
                   </Link>
                 </li>
@@ -217,33 +217,33 @@ export function Footer() {
           </div>
 
           {/* Contact Column */}
-          <div className="space-y-5">
-            <p className="text-[10px] font-bold tracking-[0.25em] uppercase" style={{ color: '#C8A96B' }}>Contact</p>
-            <ul className="space-y-4">
+          <div className="col-span-2 lg:col-span-1 space-y-2.5 md:space-y-4 pt-1 lg:pt-0 border-t border-[#C8A96B]/10 lg:border-t-0">
+            <p className="text-[11px] font-bold tracking-[0.22em] uppercase pt-3 lg:pt-0" style={{ color: '#C8A96B' }}>Contact</p>
+            <ul className="space-y-2.5 md:space-y-3">
               {phone && (
-                <li className="flex items-start gap-3">
-                  <Phone className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.6)' }} />
-                  <a href={`tel:${phone}`} className="text-xs transition-colors duration-300 hover:text-[#C8A96B]"
-                    style={{ color: 'rgba(253,251,247,0.6)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{phone}</a>
+                <li className="flex items-start gap-2.5">
+                  <Phone className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.7)' }} />
+                  <a href={`tel:${phone}`} className="text-[13.5px] sm:text-sm transition-colors duration-300 hover:text-[#C8A96B]"
+                    style={{ color: 'rgba(253,251,247,0.78)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{phone}</a>
                 </li>
               )}
               {email && (
-                <li className="flex items-start gap-3">
-                  <Mail className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.6)' }} />
-                  <a href={`mailto:${email}`} className="text-xs transition-colors duration-300 hover:text-[#C8A96B]"
-                    style={{ color: 'rgba(253,251,247,0.6)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{email}</a>
+                <li className="flex items-start gap-2.5">
+                  <Mail className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.7)' }} />
+                  <a href={`mailto:${email}`} className="text-[13.5px] sm:text-sm transition-colors duration-300 hover:text-[#C8A96B] break-all"
+                    style={{ color: 'rgba(253,251,247,0.78)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{email}</a>
                 </li>
               )}
               {address && (
-                <li className="flex items-start gap-3">
-                  <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.6)' }} />
-                  <span className="text-xs leading-relaxed" style={{ color: 'rgba(253,251,247,0.48)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{address}</span>
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 mt-0.5 shrink-0" style={{ color: 'rgba(200,169,107,0.7)' }} />
+                  <span className="text-[13px] sm:text-sm leading-relaxed" style={{ color: 'rgba(253,251,247,0.68)', fontFamily: "'Plus Jakarta Sans',sans-serif" }}>{address}</span>
                 </li>
               )}
             </ul>
-            <div className="pt-2">
+            <div className="pt-1">
               <Link to="/contact"
-                className="inline-flex items-center gap-2.5 text-[10px] font-bold tracking-widest uppercase transition-all duration-300 hover:gap-4 hover:text-[#e5c27f]"
+                className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase transition-all duration-300 hover:gap-3 hover:text-[#e5c27f]"
                 style={{ color: '#C8A96B' }}>
                 Get in Touch <ArrowRight className="w-3.5 h-3.5" />
               </Link>
@@ -252,15 +252,15 @@ export function Footer() {
         </div>
 
         {/* Bottom Bar Divider */}
-        <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#C8A96B]/15 to-transparent my-10" />
+        <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-[#C8A96B]/15 to-transparent my-6 md:my-8" />
 
         {/* Bottom Bar */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="flex flex-col md:flex-row justify-between items-center gap-3 md:gap-4 text-center md:text-left">
           <div className="flex flex-col md:flex-row items-center gap-2 md:gap-6">
-            <p className="text-[#FDFBF7]/60 text-xs md:text-sm font-sans font-light">
+            <p className="text-[#FDFBF7]/70 text-xs sm:text-sm font-sans font-light">
               &copy; {new Date().getFullYear()} {siteName}. All rights reserved.
             </p>
-            <div className="flex items-center gap-4 text-[#FDFBF7]/60 text-xs md:text-sm font-sans font-light">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[#FDFBF7]/70 text-xs sm:text-sm font-sans font-light">
               {LINKS_LEGAL.map((link) => (
                 <Link key={link.name} to={link.href} className="hover:text-[#C8A96B] transition-colors duration-300">
                   {link.name}
@@ -268,7 +268,7 @@ export function Footer() {
               ))}
             </div>
           </div>
-          <p className="text-[10px] italic font-serif" style={{ color: 'rgba(253,251,247,0.22)' }}>
+          <p className="text-xs italic font-serif" style={{ color: 'rgba(253,251,247,0.45)' }}>
             Inspired by Nature. Crafted with Integrity.
           </p>
         </div>

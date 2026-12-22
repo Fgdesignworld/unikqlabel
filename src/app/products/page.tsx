@@ -11,6 +11,7 @@ import { useSeo } from "@/hooks/use-seo"
 import { productService } from "@/services/productService"
 import { categoryService } from "@/services/categoryService"
 import type { Category as ApiCategory } from "@/services/categoryService"
+import { brandService, type Brand } from "@/services/brandService"
 import { categories as staticCategories } from "@/data/products"
 import type { Product } from "@/data/products"
 
@@ -18,14 +19,22 @@ export default function ProductsPage() {
   useSeo({ pageType: 'page', pageSlug: 'products', fallbackTitle: 'Collections — Deepthi Living & Wellness' })
 
   const [searchParams] = useSearchParams()
-  const [allProducts, setAllProducts] = useState<Product[]>([])
-  const [loading, setLoading]         = useState(true)
+  const cachedProducts = productService.peekPublicProducts()
+  const cachedBrands = brandService.peekActive()
+  const cachedTree = categoryService.peekTree()
+  const [allProducts, setAllProducts] = useState<Product[]>(cachedProducts ?? [])
+  const [loading, setLoading]         = useState(!cachedProducts)
   const [category,  setCategory]  = useState(searchParams.get('category') || 'all')
+  const [brand,     setBrand]     = useState(searchParams.get('brand') || 'all')
   const [subcategory, setSubcategory] = useState(searchParams.get('sub') || '')
-  const [categoryTree, setCategoryTree] = useState<ApiCategory[]>([])
+  const [categoryTree, setCategoryTree] = useState<ApiCategory[]>(cachedTree ?? [])
+  const [brands, setBrands] = useState<Brand[]>(cachedBrands ?? [])
 
-  // Load category tree from API (with subcategories)
+  // Load category tree + active brands from API
   useEffect(() => {
+    brandService.getActive()
+      .then(list => setBrands(list))
+      .catch(() => {})
     categoryService.getTree()
       .then(tree => {
         if (tree && tree.length > 0) setCategoryTree(tree)
@@ -48,14 +57,18 @@ export default function ProductsPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Build slug set for category filtering — pre-filter products for the selected main category
+  // Pre-filter products for selected main category and brand
   const categoryFiltered = useMemo(() => {
-    if (category === 'all') return allProducts
+    let list = allProducts
+    if (brand !== 'all') {
+      list = list.filter(p => p.brandSlug === brand)
+    }
+    if (category === 'all') return list
     const mainCat = categoryTree.find(c => c.slug === category)
     const slugs = new Set<string>([category])
     mainCat?.subcategories?.forEach(s => slugs.add(s.slug))
-    return allProducts.filter(p => slugs.has(p.category))
-  }, [allProducts, category, categoryTree])
+    return list.filter(p => slugs.has(p.category))
+  }, [allProducts, brand, category, categoryTree])
 
   // Subcategories of the currently selected main category
   const activeSubs = useMemo(() => {
@@ -99,6 +112,36 @@ export default function ProductsPage() {
             ))}
           </div>
         </section>
+
+        {/* ── Brand Filter Strip ── */}
+        {brands.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-3 border-b" style={{ borderColor: 'rgba(200,169,107,0.12)' }}>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#888888] shrink-0 pr-1">Brand:</span>
+            <button
+              type="button"
+              onClick={() => setBrand('all')}
+              className="shrink-0 px-4 py-1.5 rounded-full text-[10px] font-semibold tracking-wider uppercase border transition-all cursor-pointer"
+              style={brand === 'all'
+                ? { background: '#C8A96B', color: '#1F4D3A', borderColor: '#C8A96B' }
+                : { background: 'transparent', color: '#1F4D3A', borderColor: 'rgba(200,169,107,0.3)' }}
+            >
+              All Brands
+            </button>
+            {brands.map(b => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setBrand(b.slug)}
+                className="shrink-0 px-4 py-1.5 rounded-full text-[10px] font-semibold tracking-wider uppercase border transition-all cursor-pointer"
+                style={brand === b.slug
+                  ? { background: '#C8A96B', color: '#1F4D3A', borderColor: '#C8A96B' }
+                  : { background: 'transparent', color: '#1F4D3A', borderColor: 'rgba(200,169,107,0.3)' }}
+              >
+                {b.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* ── Shared Filters + Grid ── */}
         <ProductFilters

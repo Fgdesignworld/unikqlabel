@@ -6,7 +6,35 @@ export interface InventoryRow {
   size: string | null
   color: string | null
   stock: number
+  reserved?: number
+  available?: number
   sku?: string | null
+}
+
+export interface InventoryMovementEntry {
+  id: number
+  product_id: number
+  product_name?: string
+  variant_label: string | null
+  qty_delta: number
+  stock_before: number
+  stock_after: number
+  movement_type:
+    | 'sale'
+    | 'bundle_sale'
+    | 'cancel_restore'
+    | 'return_received'
+    | 'manual_increase'
+    | 'manual_decrease'
+    | 'correction'
+  order_id: number | null
+  invoice_number?: string | null
+  bundle_id: number | null
+  bundle_name?: string | null
+  return_id: number | null
+  admin_id: number | null
+  reason: string | null
+  created_at: string
 }
 
 /** Build lookup key for an inventory row */
@@ -80,5 +108,16 @@ export const inventoryService = {
   async bulkSave(productId: number, rows: InventoryRow[]): Promise<InventoryRow[]> {
     const res = await api.put(`/admin/inventory/${productId}`, { rows })
     return res.data.inventory ?? []
+  },
+
+  /** Admin: fetch central stock audit ledger movements */
+  async getMovements(filters?: {
+    product_id?: number
+    movement_type?: string
+    order_id?: number
+    limit?: number
+  }): Promise<InventoryMovementEntry[]> {
+    const res = await api.get('/admin/inventory/movements', { params: filters })
+    return res.data.movements ?? []
   },
 }

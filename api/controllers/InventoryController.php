@@ -3,6 +3,7 @@
  * Inventory Controller — Admin CRUD for product variant stock
  */
 require_once __DIR__ . '/../models/Inventory.php';
+require_once __DIR__ . '/../models/InventoryMovement.php';
 require_once __DIR__ . '/../models/Product.php';
 require_once __DIR__ . '/../middleware/auth.php';
 
@@ -23,13 +24,22 @@ class InventoryController {
         }
 
         $raw = Inventory::getForProduct($productId);
-        $rows = array_map(function ($r) {
+        $db  = getDB();
+        Inventory::expireStaleReservations($db);
+        $reservedMap = Inventory::getAllActiveReservedMap($db);
+
+        $rows = array_map(function ($r) use ($reservedMap) {
+            $id       = (int) $r['id'];
+            $physical = (int) $r['stock'];
+            $reserved = (int) ($reservedMap[$id] ?? 0);
             return [
-                'id'         => (int) $r['id'],
+                'id'         => $id,
                 'product_id' => (int) $r['product_id'],
                 'size'       => $r['size'],
                 'color'      => $r['color'],
-                'stock'      => (int) $r['stock'],
+                'stock'      => $physical,
+                'reserved'   => $reserved,
+                'available'  => max(0, $physical - $reserved),
                 'sku'        => $r['sku'],
             ];
         }, $raw);
@@ -45,6 +55,9 @@ class InventoryController {
 
         try {
             $db   = getDB();
+            Inventory::expireStaleReservations($db);
+            $reservedMap = Inventory::getAllActiveReservedMap($db);
+
             $stmt = $db->query(
                 'SELECT id, product_id, size, color, stock, sku
                  FROM product_variant_inventory
@@ -52,13 +65,18 @@ class InventoryController {
             );
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $inventory = array_map(function ($r) {
+            $inventory = array_map(function ($r) use ($reservedMap) {
+                $id       = (int) $r['id'];
+                $physical = (int) $r['stock'];
+                $reserved = (int) ($reservedMap[$id] ?? 0);
                 return [
-                    'id'         => (int) $r['id'],
+                    'id'         => $id,
                     'product_id' => (int) $r['product_id'],
                     'size'       => $r['size'],
                     'color'      => $r['color'],
-                    'stock'      => (int) $r['stock'],
+                    'stock'      => $physical,
+                    'reserved'   => $reserved,
+                    'available'  => max(0, $physical - $reserved),
                     'sku'        => $r['sku'],
                 ];
             }, $rows);
@@ -104,12 +122,27 @@ class InventoryController {
         }
 
         try {
-            Inventory::upsertBulk($productId, $input['rows']);
+            $adminId = isset($_SESSION['admin_id']) ? (int) $_SESSION['admin_id'] : null;
+            Inventory::upsertBulk($productId, $input['rows'], $adminId);
             $rows = Inventory::getForProduct($productId);
             echo json_encode(['success' => true, 'inventory' => $rows]);
         } catch (Exception $e) {
-            http_response_code(500);
-            echo json_encode(['error' => 'Failed to save inventory']);
+            http_response_code(400);
+            echo json_encode(['error' => $e->getMessage() ?: 'Failed to save inventory']);
         }
+    }
+
+    /**
+     * GET /api/admin/inventory/movements — Admin: stock movement audit ledger
+     */
+    public static function movements(): void {
+        requireAuth();
+        $filters = [];
+        if (!empty($_GET['product_id']))    $filters['product_id']    = (int) $_GET['product_id'];
+        if (!empty($_GET['movement_type'])) $filters['movement_type'] = trim($_GET['movement_type']);
+        if (!empty($_GET['order_id']))      $filters['order_id']      = (int) $_GET['order_id'];
+        $limit = isset($_GET['limit']) ? (int) $_GET['limit'] : 100;
+
+        echo json_encode(['movements' => InventoryMovement::getRecent($filters, $limit)]);
     }
 }

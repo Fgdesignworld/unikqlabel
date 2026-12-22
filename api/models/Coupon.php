@@ -39,7 +39,7 @@ class Coupon {
     // ─── Validation ──────────────────────────────────────────────────────────
 
     /**
-     * Validate a coupon against a cart total.
+     * Validate a coupon against a cart total (or eligible subtotal).
      * Returns ['valid' => bool, 'discount_amount' => float, 'final_total' => float, 'message' => string]
      */
     public static function validate(array $coupon, float $cartTotal): array {

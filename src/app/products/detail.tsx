@@ -15,8 +15,10 @@ import { reviewService, type Review, type ReviewStats } from "@/services/reviewS
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { ProductCard } from "@/components/product-card"
+import { DetailPageSkeleton } from "@/components/storefront-skeletons"
 import { useCart } from "@/context/cart-context"
 import { useSettings } from "@/context/settings-context"
+import { useSeo } from "@/hooks/use-seo"
 import { productService } from "@/services/productService"
 import type { Product, SizeVariant, ColorVariant } from '@/data/products'
 import { resolveStock, getStockStatus, type InventoryRow } from '@/services/inventoryService'
@@ -299,11 +301,26 @@ export default function ProductDetailPage() {
   const { addItem } = useCart()
   const { settings } = useSettings()
 
-  const [product, setProduct] = useState<Product | null>(null)
-  const [related, setRelated] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const initialRaw = slug ? productService.peekApiBySlug(slug) : null
+  const initialProduct = initialRaw ? productService.mapApiProduct(initialRaw) : null
+
+  const [product, setProduct] = useState<Product | null>(initialProduct)
+  const [related, setRelated] = useState<Product[]>(() => {
+    if (!initialProduct) return []
+    const cachedAll = productService.peekPublicProducts()
+    if (!cachedAll) return []
+    return cachedAll
+      .filter(
+        x =>
+          x.id !== initialProduct.id &&
+          x.category === initialProduct.category &&
+          (!initialProduct.brandSlug || !x.brandSlug || x.brandSlug === initialProduct.brandSlug)
+      )
+      .slice(0, 4)
+  })
+  const [loading, setLoading] = useState(!initialProduct)
   const [notFound, setNotFound] = useState(false)
-  const [productIdForReviews, setProductIdForReviews] = useState<number | null>(null)
+  const [productIdForReviews, setProductIdForReviews] = useState<number | null>(initialRaw?.id ?? null)
 
   const [selectedVariant, setSelectedVariant] = useState(0)
   const [selectedSizeVariant, setSelectedSizeVariant] = useState<number | null>(null)
@@ -314,13 +331,25 @@ export default function ProductDetailPage() {
   const [zoomed, setZoomed] = useState(false)
   const [activeTab, setActiveTab] = useState<'description' | 'reviews'>('description')
   const [reviewStats, setReviewStats] = useState<ReviewStats | null>(null)
-  const [numericProductId, setNumericProductId] = useState<number | null>(null)
-  const [inventory, setInventory] = useState<InventoryRow[]>([])
+  const [numericProductId, setNumericProductId] = useState<number | null>(initialRaw?.id ?? null)
+  const [inventory, setInventory] = useState<InventoryRow[]>(() =>
+    Array.isArray((initialRaw as any)?.inventory) ? (initialRaw as any).inventory : []
+  )
   const [showSizeGuide, setShowSizeGuide] = useState(false)
   const [isHovered, setIsHovered] = useState(false)
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
 
   const currency = settings?.currency_symbol || '₹'
+
+  useSeo({
+    pageType: 'product',
+    pageId: numericProductId ?? undefined,
+    enabled: Boolean(numericProductId),
+    fallbackTitle: product ? `${product.name} — ${(settings as any)?.store_name || (settings as any)?.site_name || 'Deepthi Living'}` : undefined,
+    fallbackDescription: product?.description ? product.description.replace(/<[^>]*>/g, '').slice(0, 160) : undefined,
+    fallbackImage: product?.image,
+    ogType: 'product',
+  })
 
   // Lock background scroll when a modal (size guide or image lightbox) is open
   useEffect(() => {
@@ -346,24 +375,50 @@ export default function ProductDetailPage() {
   useEffect(() => {
     if (!slug) return
     let cancelled = false
-    setLoading(true)
+    const cachedRaw = productService.peekApiBySlug(slug)
+    const cachedMapped = cachedRaw ? productService.mapApiProduct(cachedRaw) : null
+
     setActiveImg(0)
     setSelectedVariant(0)
     setSelectedSizeVariant(null)
     setSelectedColor(null)
     setQuantity(1)
     setActiveTab('description')
-    setProductIdForReviews(null)
-    setNumericProductId(null)
-    setInventory([])
-    setProduct(null)
     setNotFound(false)
     setReviewStats(null)
+
+    if (cachedMapped && cachedRaw) {
+      setProduct(cachedMapped)
+      setProductIdForReviews(cachedRaw.id)
+      setNumericProductId(cachedRaw.id)
+      setInventory(Array.isArray((cachedRaw as any).inventory) ? (cachedRaw as any).inventory : [])
+      setLoading(false)
+      const cachedAll = productService.peekPublicProducts()
+      if (cachedAll) {
+        setRelated(
+          cachedAll.filter(
+            x =>
+              x.id !== cachedMapped.id &&
+              x.category === cachedMapped.category &&
+              (!cachedMapped.brandSlug || !x.brandSlug || x.brandSlug === cachedMapped.brandSlug)
+          ).slice(0, 4)
+        )
+      }
+    } else {
+      setLoading(true)
+      setProductIdForReviews(null)
+      setNumericProductId(null)
+      setInventory([])
+      setProduct(null)
+    }
 
     productService.getApiBySlug(slug)
       .then(raw => {
         if (cancelled) return
-        if (!raw) { setNotFound(true); return }
+        if (!raw) {
+          if (!cachedMapped) setNotFound(true)
+          return
+        }
         setProductIdForReviews(raw.id)
         setNumericProductId(raw.id)
         if (Array.isArray((raw as any).inventory)) {
@@ -394,7 +449,14 @@ export default function ProductDetailPage() {
         setMeta('og:url', window.location.href)
         setMeta('og:type', 'product')
         productService.getPublicProducts().then(all => {
-          setRelated(all.filter(x => x.category === mapped.category && x.id !== mapped.id).slice(0, 4))
+          setRelated(
+            all.filter(
+              x =>
+                x.id !== mapped.id &&
+                x.category === mapped.category &&
+                (!mapped.brandSlug || !x.brandSlug || x.brandSlug === mapped.brandSlug)
+            ).slice(0, 4)
+          )
         }).catch(() => { })
       })
       .catch(() => { if (!cancelled) setNotFound(true) })
@@ -441,12 +503,7 @@ export default function ProductDetailPage() {
     return (
       <main className="min-h-screen" style={{ background: CREAM }}>
         <Navbar />
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="flex flex-col items-center gap-4">
-            <Loader2 className="w-10 h-10 animate-spin" style={{ color: GRN }} />
-            <p className="text-sm font-medium" style={{ color: '#4A5568' }}>Loading product…</p>
-          </div>
-        </div>
+        <DetailPageSkeleton />
         <Footer />
       </main>
     )
@@ -587,10 +644,10 @@ export default function ProductDetailPage() {
     <main className="min-h-screen" style={{ background: CREAM }}>
       <Navbar />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-24 pb-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-20">
 
         {/* ── Breadcrumb ── */}
-        <nav className="flex items-center gap-1.5 text-[11px] mb-8 flex-wrap" style={{ color: '#555555' }}>
+        <nav className="flex items-center gap-1.5 text-[11px] mb-5 sm:mb-6 flex-wrap" style={{ color: '#555555' }}>
           <Link to="/" className="hover:text-[#C8A96B] transition-colors">Home</Link>
           <ChevronRight className="w-3 h-3 shrink-0" />
           <Link to="/products" className="hover:text-[#C8A96B] transition-colors">Collections</Link>
@@ -606,21 +663,21 @@ export default function ProductDetailPage() {
         </nav>
 
         {/* ── Main Product Grid ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 xl:gap-16 lg:items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,470px)_1fr] gap-8 xl:gap-14 lg:items-start">
 
           {/* LEFT: Image Gallery */}
-          <div className="lg:sticky lg:top-24 lg:self-start flex gap-3 lg:max-w-[520px] w-full">
+          <div className="lg:sticky lg:top-24 lg:self-start flex gap-3 max-w-[420px] sm:max-w-[460px] lg:max-w-none mx-auto lg:mx-0 w-full">
 
             {/* Vertical Thumbnail Strip — desktop only */}
-            <div className="hidden lg:flex flex-col gap-2.5 w-16 shrink-0 max-h-[540px] overflow-y-auto scrollbar-none">
+            <div className="hidden lg:flex flex-col gap-2.5 w-16 shrink-0 max-h-[500px] overflow-y-auto scrollbar-none">
               {galleryImages.map((img, idx) => (
                 <button key={idx} onClick={() => setActiveImg(idx)}
                   className={cn(
-                    'relative w-full aspect-square rounded-xl overflow-hidden border-2 transition-all duration-300 shrink-0 flex items-center justify-center p-1.5 cursor-pointer bg-white',
-                    activeImg === idx ? 'shadow-md' : 'opacity-50 hover:opacity-80'
+                    'relative w-full aspect-square rounded-xl overflow-hidden border-2 transition-all duration-300 shrink-0 cursor-pointer bg-[#F9F6F0]',
+                    activeImg === idx ? 'shadow-md' : 'opacity-55 hover:opacity-85'
                   )}
                   style={{ borderColor: activeImg === idx ? GOLD : 'transparent' }}>
-                  <img src={resolveImg(img)} alt="" className="w-full h-full object-contain" loading="lazy" />
+                  <img src={resolveImg(img)} alt="" className="w-full h-full object-cover" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -628,8 +685,8 @@ export default function ProductDetailPage() {
             {/* Main Image */}
             <div className="flex-1 flex flex-col gap-3 w-full">
               <div
-                className="relative w-full rounded-3xl overflow-hidden cursor-zoom-in group transition-all duration-300 flex items-center justify-center p-4 bg-white shadow-sm"
-                style={{ maxHeight: '560px', aspectRatio: '1/1', border: `1px solid ${GOLD}20` }}
+                className="relative w-full rounded-3xl overflow-hidden cursor-zoom-in group transition-all duration-300 bg-[#F9F6F0] shadow-sm"
+                style={{ maxHeight: '520px', aspectRatio: '4/5', border: `1px solid ${GOLD}20` }}
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
                 onMouseMove={(e) => {
@@ -642,7 +699,7 @@ export default function ProductDetailPage() {
                     key={`${selectedColor?.color ?? 'default'}-${activeImg}`}
                     src={resolveImg(galleryImages[activeImg])}
                     alt={`${product.name} - image ${activeImg + 1}`}
-                    className="w-full h-full object-contain select-none"
+                    className="w-full h-full object-cover select-none"
                     style={{
                       transformOrigin: isHovered ? `${mousePos.x}% ${mousePos.y}%` : 'center center',
                       transform: isHovered ? 'scale(2.2)' : 'scale(1)',
@@ -671,22 +728,22 @@ export default function ProductDetailPage() {
 
                 {/* Zoom button */}
                 <button type="button" onClick={(e) => { e.stopPropagation(); setZoomed(true) }}
-                  className="absolute bottom-3 right-3 w-9 h-9 backdrop-blur-md rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer z-10 hover:scale-105 shadow-sm"
-                  style={{ background: `${GRN}15`, border: `1px solid ${GOLD}30`, color: GRN }}
+                  className="absolute bottom-3.5 right-3.5 w-9 h-9 bg-white/90 backdrop-blur-md rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer z-10 hover:scale-105 shadow-sm"
+                  style={{ border: `1px solid ${GOLD}40`, color: GRN }}
                   aria-label="Zoom image">
                   <ZoomIn className="w-4 h-4" />
                 </button>
 
                 {/* Discount badge */}
                 {showDiscount && (
-                  <div className="absolute top-4 left-4 z-20 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                    style={{ background: `${GOLD}15`, color: GOLD, border: `1px solid ${GOLD}40` }}>
-                    -{discountPct}% OFF
+                  <div className="absolute top-3.5 left-3.5 z-20 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/95 backdrop-blur-sm shadow-sm"
+                    style={{ color: GRN, border: `1px solid ${GOLD}55` }}>
+                    {discountPct}% OFF
                   </div>
                 )}
                 {/* Bestseller badge */}
                 {product.bestseller && (
-                  <div className={cn('absolute top-4 z-20 px-3 py-1 rounded-full text-[10px] font-semibold tracking-widest uppercase', showDiscount ? 'right-4' : 'left-4')}
+                  <div className={cn('absolute top-3.5 z-20 px-3 py-1 rounded-full text-[10px] font-semibold tracking-widest uppercase shadow-sm', showDiscount ? 'right-3.5' : 'left-3.5')}
                     style={{ background: GRN, color: CREAM }}>
                     Trending
                   </div>
@@ -709,11 +766,11 @@ export default function ProductDetailPage() {
                   {galleryImages.map((img, idx) => (
                     <button key={idx} onClick={() => setActiveImg(idx)}
                       className={cn(
-                        'shrink-0 w-14 aspect-square rounded-xl overflow-hidden border-2 transition-all flex items-center justify-center p-1 bg-white cursor-pointer',
-                        activeImg === idx ? 'opacity-100' : 'opacity-40 hover:opacity-70'
+                        'shrink-0 w-14 aspect-square rounded-xl overflow-hidden border-2 transition-all bg-[#F9F6F0] cursor-pointer',
+                        activeImg === idx ? 'opacity-100' : 'opacity-45 hover:opacity-75'
                       )}
                       style={{ borderColor: activeImg === idx ? GOLD : 'transparent' }}>
-                      <img src={resolveImg(img)} alt="" className="w-full h-full object-contain" />
+                      <img src={resolveImg(img)} alt="" className="w-full h-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -722,15 +779,25 @@ export default function ProductDetailPage() {
           </div>
 
           {/* RIGHT: Product Info Panel */}
-          <div className="lg:sticky lg:top-24 lg:self-start flex flex-col gap-5">
+          <div className="lg:sticky lg:top-24 lg:self-start flex flex-col gap-3.5">
 
             {/* Brand label + product name */}
-            <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.2em] w-fit"
-                style={{ background: `${GRN}08`, color: GRN, border: `1px solid ${GRN}20` }}>
-                <Leaf className="w-2.5 h-2.5" /> Aarvia Pure Botanicals
-              </span>
-              <h1 className="text-3xl md:text-4xl lg:text-[2.6rem] font-serif font-light leading-tight tracking-tight"
+            <div className="space-y-2">
+              {product.brandName && product.brandSlug ? (
+                <Link
+                  to={product.brandSlug === 'orviv' ? '/orviv' : product.brandSlug === 'aarvia' ? '/aarvia' : `/brands/${product.brandSlug}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.2em] w-fit hover:opacity-80 transition-opacity"
+                  style={{ background: `${GRN}08`, color: GRN, border: `1px solid ${GRN}20` }}
+                >
+                  <Leaf className="w-2.5 h-2.5" /> {product.brandName}
+                </Link>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.2em] w-fit"
+                  style={{ background: `${GRN}08`, color: GRN, border: `1px solid ${GRN}20` }}>
+                  <Leaf className="w-2.5 h-2.5" /> Aarvia Pure Botanicals
+                </span>
+              )}
+              <h1 className="text-2xl sm:text-3xl lg:text-[2.15rem] font-serif font-medium leading-[1.16] tracking-tight"
                 style={{ color: GRN }}>{product.name}</h1>
             </div>
 
@@ -741,7 +808,7 @@ export default function ProductDetailPage() {
               const avg = reviewStats?.average ?? 0
               const displayRating = avg > 0 ? avg : (product.rating ?? 0)
               return (
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs w-fit cursor-pointer transition-all hover:shadow-sm"
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs w-fit cursor-pointer transition-all hover:shadow-sm"
                   style={{ background: `${GRN}06`, border: `1px solid ${GOLD}30`, color: GRN }}
                   onClick={() => setActiveTab('reviews')}>
                   <div className="flex items-center gap-1" style={{ color: GOLD }}>
@@ -755,37 +822,37 @@ export default function ProductDetailPage() {
             })()}
 
             {/* Price block */}
-            <div className="py-4 border-t border-b" style={{ borderColor: `${GOLD}20` }}>
-              <div className="flex items-baseline gap-4 flex-wrap">
-                <span className="text-3xl md:text-4xl font-serif font-medium leading-none" style={{ color: GRN }}>
+            <div className="py-3 border-t border-b" style={{ borderColor: `${GOLD}20` }}>
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="text-2xl sm:text-3xl font-serif font-semibold leading-none tabular-nums" style={{ color: GRN }}>
                   {currency}{currentPrice.toLocaleString('en-IN')}
                 </span>
                 {showDiscount && (
                   <>
-                    <span className="text-lg line-through" style={{ color: '#888888' }}>
+                    <span className="text-base line-through tabular-nums" style={{ color: '#888888' }}>
                       {currency}{basePrice.toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full"
-                      style={{ background: `${GOLD}15`, border: `1px solid ${GOLD}35`, color: GRN }}>
+                      style={{ background: `${GOLD}18`, border: `1px solid ${GOLD}40`, color: GRN }}>
                       {discountPct}% OFF
                     </span>
                   </>
                 )}
               </div>
-              <p className="text-[10px] uppercase tracking-widest mt-2 font-semibold" style={{ color: '#777777' }}>
-                inclusive of all taxes
+              <p className="text-[11px] uppercase tracking-wider mt-1.5 font-medium" style={{ color: '#666666' }}>
+                Inclusive of all taxes
               </p>
             </div>
 
             {/* Color Variants */}
             {product.colorVariants && product.colorVariants.length > 0 && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#444444' }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: '#444444' }}>
                   Shade: <span className="normal-case font-bold" style={{ color: GOLD }}>
                     {selectedColor ? selectedColor.color : 'Select a shade'}
                   </span>
                 </p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   {product.colorVariants.map((cv) => {
                     const cStock = inventory.length > 0 ? resolveStock(inventory, _sizeLabel, cv.color) : null
                     const cDisabled = cStock !== null && cStock === 0
@@ -794,14 +861,14 @@ export default function ProductDetailPage() {
                         onClick={() => { if (!cDisabled) { setSelectedColor(cv); setActiveImg(0) } }}
                         disabled={cDisabled}
                         className={cn(
-                          'w-9 h-9 rounded-full border-2 transition-all duration-300 cursor-pointer',
+                          'w-8 h-8 rounded-full border-2 transition-all duration-300 cursor-pointer',
                           cDisabled ? 'opacity-20 cursor-not-allowed' : ''
                         )}
                         style={{
                           background: cv.hex,
                           borderColor: selectedColor?.color === cv.color ? GOLD : `${GRN}20`,
                           boxShadow: selectedColor?.color === cv.color ? `0 0 0 3px ${GOLD}25, 0 2px 8px ${GOLD}30` : 'none',
-                          transform: selectedColor?.color === cv.color ? 'scale(1.1)' : 'scale(1)',
+                          transform: selectedColor?.color === cv.color ? 'scale(1.08)' : 'scale(1)',
                         }}
                       />
                     )
@@ -813,7 +880,7 @@ export default function ProductDetailPage() {
             {/* Size Variants */}
             {sizeVariants.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#444444' }}>
                     Size / Volume: <span className="normal-case font-bold" style={{ color: GOLD }}>
                       {selectedSizeVariant !== null ? sizeVariants[selectedSizeVariant].label : 'Not selected'}
@@ -834,7 +901,7 @@ export default function ProductDetailPage() {
                         title={sDisabled ? `${sv.label} — Out of Stock` : sv.label}
                         onClick={() => { if (!sDisabled) setSelectedSizeVariant(idx) }}
                         disabled={sDisabled}
-                        className={cn('h-10 min-w-[52px] px-4 rounded-full border-2 transition-all text-xs font-semibold cursor-pointer', sDisabled ? 'opacity-25 cursor-not-allowed line-through' : '')}
+                        className={cn('h-9 min-w-[48px] px-3.5 rounded-full border-2 transition-all text-xs font-semibold cursor-pointer', sDisabled ? 'opacity-25 cursor-not-allowed line-through' : '')}
                         style={{
                           borderColor: selectedSizeVariant === idx ? GRN : `${GOLD}30`,
                           background: selectedSizeVariant === idx ? GRN : 'transparent',
@@ -851,11 +918,11 @@ export default function ProductDetailPage() {
             {/* Weight variants — only if no size variants */}
             {sizeVariants.length === 0 && variants.length > 1 && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider mb-3" style={{ color: '#444444' }}>Pack Size</p>
+                <p className="text-[11px] font-semibold uppercase tracking-wider mb-2" style={{ color: '#444444' }}>Pack Size</p>
                 <div className="flex flex-wrap gap-2">
                   {variants.map((v, idx) => (
                     <button key={v.weight} onClick={() => setSelectedVariant(idx)}
-                      className="h-10 px-5 rounded-full border-2 transition-all text-xs font-semibold cursor-pointer"
+                      className="h-9 px-4 rounded-full border-2 transition-all text-xs font-semibold cursor-pointer"
                       style={{
                         borderColor: selectedVariant === idx ? GRN : `${GOLD}30`,
                         background: selectedVariant === idx ? GRN : 'transparent',
@@ -870,13 +937,13 @@ export default function ProductDetailPage() {
 
             {/* Stock status alerts */}
             {colorRequired ? (
-              <div className="flex items-center gap-2 text-sm rounded-xl px-4 py-3"
+              <div className="flex items-center gap-2 text-sm rounded-xl px-3.5 py-2.5"
                 style={{ background: `${GOLD}10`, border: `1px solid ${GOLD}25`, color: GRN }}>
                 <AlertCircle className="w-4 h-4 shrink-0" style={{ color: GOLD }} />
                 <span className="font-medium text-xs">Please select a shade to check availability</span>
               </div>
             ) : sizeRequired ? (
-              <div className="flex items-center gap-2 text-sm rounded-xl px-4 py-3"
+              <div className="flex items-center gap-2 text-sm rounded-xl px-3.5 py-2.5"
                 style={{ background: `${GOLD}10`, border: `1px solid ${GOLD}25`, color: GRN }}>
                 <AlertCircle className="w-4 h-4 shrink-0" style={{ color: GOLD }} />
                 <span className="font-medium text-xs">Please select a size to check availability</span>
@@ -886,26 +953,26 @@ export default function ProductDetailPage() {
                 Only {currentStock} left — order soon!
               </p>
             ) : currentStock === 0 ? (
-              <div className="inline-flex items-center gap-2 text-xs rounded-xl px-4 py-2.5 font-bold"
+              <div className="inline-flex items-center gap-2 text-xs rounded-xl px-3.5 py-2 font-bold"
                 style={{ background: 'rgba(220,38,38,0.06)', border: '1px solid rgba(220,38,38,0.15)', color: '#dc2626' }}>
                 <AlertCircle className="w-3.5 h-3.5" /> Out of Stock
               </div>
             ) : null}
 
             {/* Quantity + CTA */}
-            <div className="space-y-4 pt-2">
+            <div className="space-y-3 pt-1">
               {/* Qty stepper */}
               <div className="flex items-center gap-3">
-                <span className="text-[11px] font-semibold uppercase tracking-wider w-10" style={{ color: '#555555' }}>Qty</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider w-9" style={{ color: '#555555' }}>Qty</span>
                 <div className="flex items-center rounded-full overflow-hidden border"
                   style={{ background: 'white', borderColor: `${GOLD}25` }}>
                   <button onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                    className="w-10 h-10 flex items-center justify-center transition-colors text-lg leading-none cursor-pointer"
+                    className="w-9 h-9 flex items-center justify-center transition-colors text-base leading-none cursor-pointer"
                     style={{ color: '#444444' }}>−</button>
-                  <span className="w-9 text-center font-semibold text-sm select-none" style={{ color: GRN }}>{quantity}</span>
+                  <span className="w-8 text-center font-semibold text-sm select-none" style={{ color: GRN }}>{quantity}</span>
                   <button onClick={() => setQuantity(q => Math.min(maxQty, q + 1))}
                     disabled={currentStock !== null && quantity >= maxQty}
-                    className="w-10 h-10 flex items-center justify-center transition-colors text-lg leading-none disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
+                    className="w-9 h-9 flex items-center justify-center transition-colors text-base leading-none disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
                     style={{ color: '#444444' }}>+</button>
                 </div>
                 {quantity > 1 && (
@@ -921,7 +988,7 @@ export default function ProductDetailPage() {
                   whileTap={{ scale: (stockStatus.disabled || colorRequired || sizeRequired) ? 1 : 0.97 }}
                   onClick={handleAddToCart}
                   disabled={isAdded || stockStatus.disabled || colorRequired || sizeRequired}
-                  className={cn('flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold text-sm tracking-wide transition-all duration-300 border-2 cursor-pointer')}
+                  className={cn('flex items-center justify-center gap-2 py-3 rounded-full font-semibold text-sm tracking-wide transition-all duration-300 border-2 cursor-pointer')}
                   style={(stockStatus.disabled || colorRequired || sizeRequired)
                     ? { background: `${GRN}08`, borderColor: `${GRN}20`, color: '#888888', cursor: 'not-allowed' }
                     : isAdded
@@ -937,7 +1004,7 @@ export default function ProductDetailPage() {
                   whileTap={{ scale: (stockStatus.disabled || colorRequired || sizeRequired) ? 1 : 0.97 }}
                   onClick={handleBuyNow}
                   disabled={stockStatus.disabled || colorRequired || sizeRequired}
-                  className="flex items-center justify-center gap-2 py-3.5 rounded-full font-semibold text-sm tracking-wide transition-all duration-300 border-2 cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-3 rounded-full font-semibold text-sm tracking-wide transition-all duration-300 border-2 cursor-pointer"
                   style={(stockStatus.disabled || colorRequired || sizeRequired)
                     ? { borderColor: `${GRN}20`, color: '#999999', cursor: 'not-allowed' }
                     : { borderColor: GRN, color: GRN, background: 'transparent' }}>
@@ -1018,12 +1085,17 @@ export default function ProductDetailPage() {
 
                   {/* About this Product */}
                   {product.description && (
-                    <div className="md:col-span-2 bg-white border rounded-2xl p-6 shadow-sm" style={{ borderColor: `${GOLD}20` }}>
-                      <h3 className="text-xs font-bold uppercase tracking-wider mb-4 flex items-center gap-2" style={{ color: GOLD }}>
+                    <div className="md:col-span-2 bg-white border rounded-2xl p-6 sm:p-8 shadow-sm" style={{ borderColor: `${GOLD}20` }}>
+                      <h3
+                        className="text-xs font-bold uppercase tracking-wider pb-3 mb-5 border-b flex items-center gap-2"
+                        style={{ color: GOLD, borderColor: `${GOLD}20` }}
+                      >
                         <FileText className="w-3.5 h-3.5" /> About this Product
                       </h3>
-                      <div className="text-sm leading-relaxed" style={{ color: '#333333' }}
-                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(product.description) }} />
+                      <div
+                        className="rich-text-content"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(product.description) }}
+                      />
                     </div>
                   )}
 
@@ -1112,83 +1184,201 @@ export default function ProductDetailPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Volume Guide Modal ── */}
+      {/* ── Premium Volume & Care Guide Modal ── */}
       <AnimatePresence>
-        {showSizeGuide && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[9998] flex items-center justify-center p-4"
-            style={{ background: 'rgba(31,77,58,0.70)' }}
-            onClick={() => setShowSizeGuide(false)}>
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}
-              className="rounded-3xl p-6 max-w-xl max-h-[90vh] overflow-y-auto w-full shadow-2xl"
-              style={{ background: CREAM, border: `1px solid ${GOLD}25` }}
-              onClick={e => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: GOLD }}>Reference Guide</p>
-                  <h2 className="text-xl font-serif font-light flex items-center gap-2" style={{ color: GRN }}>
-                    <Package className="w-5 h-5" style={{ color: GOLD }} /> Volume & Usage Guide
-                  </h2>
-                </div>
-                <button onClick={() => setShowSizeGuide(false)}
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-                  style={{ background: `${GRN}08`, color: GRN }}>
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+        {showSizeGuide && (() => {
+          const isHomeCare =
+            /clean|home|dish|laundry|floor|kitchen|bath|wash/i.test(`${product.category} ${product.name}`) ||
+            product.brandSlug === 'orviv'
 
-              <div className="space-y-5">
-                {/* Volume Chart */}
-                <div className="overflow-x-auto rounded-xl border" style={{ borderColor: `${GOLD}20` }}>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr style={{ background: `${GRN}06`, borderBottom: `1px solid ${GOLD}20` }}>
-                        <th className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wider" style={{ color: GRN }}>Size</th>
-                        <th className="px-4 py-3 text-center font-semibold text-xs uppercase tracking-wider" style={{ color: GRN }}>Volume</th>
-                        <th className="px-4 py-3 text-center font-semibold text-xs uppercase tracking-wider" style={{ color: GRN }}>Daily Uses</th>
-                        <th className="px-4 py-3 text-center font-semibold text-xs uppercase tracking-wider" style={{ color: GRN }}>Lasts</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[
-                        { size: 'Mini (Travel)', volume: '15 ml', uses: '2–3 drops/use', lasts: '~2 Weeks' },
-                        { size: 'Standard',      volume: '30 ml', uses: '2–3 drops/use', lasts: '~1 Month' },
-                        { size: 'Regular',       volume: '50 ml', uses: '2–3 drops/use', lasts: '~6 Weeks' },
-                        { size: 'Value Pack',    volume: '100 ml', uses: '2–3 drops/use', lasts: '~3 Months' },
-                      ].map((row, i) => (
-                        <tr key={row.size} style={{ borderBottom: i < 3 ? `1px solid ${GOLD}12` : 'none' }}>
-                          <td className="px-4 py-3 font-medium text-sm" style={{ color: GRN }}>{row.size}</td>
-                          <td className="px-4 py-3 text-center text-sm" style={{ color: '#444444' }}>{row.volume}</td>
-                          <td className="px-4 py-3 text-center text-sm" style={{ color: '#444444' }}>{row.uses}</td>
-                          <td className="px-4 py-3 text-center text-sm" style={{ color: '#444444' }}>{row.lasts}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[9998] flex items-center justify-center p-4 backdrop-blur-sm"
+              style={{ background: 'rgba(15, 36, 27, 0.68)' }}
+              onClick={() => setShowSizeGuide(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.94, opacity: 0, y: 8 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.95, opacity: 0, y: 8 }}
+                transition={{ duration: 0.2 }}
+                className="rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+                style={{ background: CREAM, border: `1px solid ${GOLD}35` }}
+                onClick={e => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div
+                  className="px-6 py-4 flex items-center justify-between border-b bg-white/80"
+                  style={{ borderColor: `${GOLD}22` }}
+                >
+                  <div className="min-w-0 pr-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] mb-0.5" style={{ color: GOLD }}>
+                      {product.brandName || 'Deepthi Living'} &middot; Size &amp; Care
+                    </p>
+                    <h2 className="text-xl font-serif font-medium flex items-center gap-2 truncate" style={{ color: GRN }}>
+                      <Package className="w-4 h-4 shrink-0" style={{ color: GOLD }} />
+                      <span className="truncate">{product.name}</span>
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close guide"
+                    onClick={() => setShowSizeGuide(false)}
+                    className="w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 hover:bg-[#1F4D3A]/10"
+                    style={{ background: `${GRN}08`, color: GRN }}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
 
-                {/* Storage details */}
-                <div className="rounded-xl p-4 space-y-2" style={{ background: `${GRN}06`, border: `1px solid ${GRN}12` }}>
-                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: GRN }}>🌿 Storage & Shelf Life</p>
-                  <ul className="space-y-1.5 text-xs leading-relaxed" style={{ color: '#444444' }}>
-                    <li>• Store in a cool, dry place away from direct sunlight and heat</li>
-                    <li>• Keep tightly sealed after every use to preserve potency</li>
-                    <li>• Best used within 12 months of opening</li>
-                    <li>• Refrigeration recommended for serums with Vitamin C or Retinol</li>
-                  </ul>
+                {/* Scrollable Body */}
+                <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
+                  {/* Dynamic Pack / Size Matrix */}
+                  <div className="rounded-2xl border bg-white overflow-hidden" style={{ borderColor: `${GOLD}25` }}>
+                    <div
+                      className="px-4 py-2 border-b flex items-center justify-between"
+                      style={{ background: `${GRN}05`, borderColor: `${GOLD}18` }}
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: GRN }}>
+                        Available Sizes &amp; Pricing
+                      </span>
+                      <span className="text-[11px]" style={{ color: '#666666' }}>
+                        Tap any size to select
+                      </span>
+                    </div>
+
+                    <div className="divide-y" style={{ borderColor: `${GOLD}15` }}>
+                      {sizeVariants.map((sv, idx) => {
+                        const rawSizePrice = sv.price != null ? sv.price : weightBasePrice
+                        const effSizePrice = showDiscount
+                          ? (rawSizePrice === product.price ? product.discount_price! : Math.round(rawSizePrice * (1 - productDiscountPct / 100)))
+                          : rawSizePrice
+                        const sStock = inventory.length > 0 ? resolveStock(inventory, sv.label, _colorLabel) : null
+                        const sDisabled = sStock !== null && sStock === 0
+                        const isLowStock = sStock !== null && sStock > 0 && sStock <= 5
+                        const isSelected = selectedSizeVariant === idx
+
+                        return (
+                          <button
+                            key={sv.label}
+                            type="button"
+                            disabled={sDisabled}
+                            onClick={() => {
+                              if (!sDisabled) {
+                                setSelectedSizeVariant(idx)
+                                setShowSizeGuide(false)
+                              }
+                            }}
+                            className={cn(
+                              'w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-all',
+                              sDisabled ? 'opacity-45 cursor-not-allowed bg-slate-50/60' : 'cursor-pointer hover:bg-[#FDFBF7]',
+                              isSelected && 'bg-[#1F4D3A]/[0.05] ring-1 ring-inset ring-[#1F4D3A]/15'
+                            )}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                className="w-5 h-5 rounded-[6px] flex items-center justify-center border-[1.5px] shrink-0 transition-all"
+                                style={{
+                                  background: isSelected ? GRN : '#FFFFFF',
+                                  borderColor: isSelected ? GRN : 'rgba(200, 169, 107, 0.55)',
+                                }}
+                              >
+                                {isSelected && (
+                                  <Check className="w-3.5 h-3.5" style={{ color: CREAM }} strokeWidth={2.75} />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-semibold" style={{ color: GRN }}>{sv.label}</p>
+                                  {isSelected && (
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#1F4D3A]/10 text-[#1F4D3A]">
+                                      Selected
+                                    </span>
+                                  )}
+                                </div>
+                                {sDisabled ? (
+                                  <p className="text-[11px] font-medium text-red-600">Out of stock</p>
+                                ) : isLowStock ? (
+                                  <p className="text-[11px] font-medium text-amber-700">
+                                    Limited stock &middot; Only {sStock} left
+                                  </p>
+                                ) : (
+                                  <p className="text-[11px] text-emerald-700/90">In stock</p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-baseline gap-2 shrink-0">
+                              <span className="text-sm font-bold tabular-nums" style={{ color: GRN }}>
+                                {currency}{effSizePrice.toLocaleString('en-IN')}
+                              </span>
+                              {showDiscount && (
+                                <span className="text-xs line-through tabular-nums" style={{ color: '#888888' }}>
+                                  {currency}{rawSizePrice.toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Storage & Safety */}
+                  <div className="rounded-2xl p-3.5 space-y-1.5 bg-white border" style={{ borderColor: `${GRN}15` }}>
+                    <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: GRN }}>
+                      <ShieldCheck className="w-3.5 h-3.5" style={{ color: GOLD }} />
+                      {isHomeCare ? 'Storage & Safety' : 'Storage & Shelf Care'}
+                    </p>
+                    <ul className="space-y-1 text-xs leading-relaxed" style={{ color: '#4A5568' }}>
+                      {isHomeCare ? (
+                        <>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Keep cap tightly closed and store upright in a cool, dry place.</span></li>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Keep out of reach of children and pets; avoid direct eye contact.</span></li>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Do not mix with bleach or other harsh chemical cleaners.</span></li>
+                        </>
+                      ) : (
+                        <>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Store in a cool, dry place away from direct sunlight and heat.</span></li>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Keep tightly sealed after every use to preserve natural quality.</span></li>
+                          <li className="flex gap-2"><span style={{ color: GOLD }}>&bull;</span><span>Refer to the label for batch details and best-before guidance.</span></li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+
+                  {/* Usage Tip */}
+                  <div className="rounded-2xl p-3.5 space-y-1" style={{ background: `${GOLD}14`, border: `1px solid ${GOLD}30` }}>
+                    <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: GRN }}>
+                      <Sparkles className="w-3.5 h-3.5" style={{ color: GOLD }} />
+                      Usage Guidance
+                    </p>
+                    <p className="text-xs leading-relaxed" style={{ color: '#444444' }}>
+                      {isHomeCare
+                        ? 'Follow the dilution ratio and surface-compatibility instructions printed on the bottle label. Test on a small inconspicuous area before full application.'
+                        : 'Use as directed on the pack label. For personal care formulations, patch-test a small amount before first use.'}
+                    </p>
+                  </div>
                 </div>
 
-                {/* Tip */}
-                <div className="rounded-xl p-4 space-y-1.5" style={{ background: `${GOLD}10`, border: `1px solid ${GOLD}25` }}>
-                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: GRN }}>✦ Pro Tip</p>
-                  <p className="text-xs leading-relaxed" style={{ color: '#444444' }}>
-                    For optimal absorption, apply on freshly cleansed, slightly damp skin. Layer thinnest to thickest consistency and always finish with SPF during the day.
-                  </p>
+                {/* Footer */}
+                <div className="px-5 py-3 border-t bg-white/80 flex justify-end" style={{ borderColor: `${GOLD}20` }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowSizeGuide(false)}
+                    className="px-6 py-2 rounded-full text-xs font-semibold tracking-wider uppercase cursor-pointer transition-opacity hover:opacity-90"
+                    style={{ background: GRN, color: CREAM }}
+                  >
+                    Done
+                  </button>
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
+          )
+        })()}
       </AnimatePresence>
 
       <Footer />

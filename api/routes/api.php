@@ -9,6 +9,7 @@ require_once __DIR__ . '/../controllers/ProductController.php';
 require_once __DIR__ . '/../controllers/OrderController.php';
 require_once __DIR__ . '/../controllers/NotificationController.php';
 require_once __DIR__ . '/../controllers/CategoryController.php';
+require_once __DIR__ . '/../controllers/BrandController.php';
 require_once __DIR__ . '/../controllers/SeoController.php';
 require_once __DIR__ . '/../controllers/SettingsController.php';
 require_once __DIR__ . '/../controllers/PopupController.php';
@@ -19,6 +20,7 @@ require_once __DIR__ . '/../controllers/CouponController.php';
 require_once __DIR__ . '/../controllers/InventoryController.php';
 require_once __DIR__ . '/../controllers/PaymentController.php';
 require_once __DIR__ . '/../controllers/BlogController.php';
+require_once __DIR__ . '/../controllers/BundleController.php';
 
 function handleRequest(): void {
     $method = $_SERVER['REQUEST_METHOD'];
@@ -68,6 +70,18 @@ function handleRequest(): void {
         return;
     }
 
+    // GET /bundles — Public active bundles
+    if ($method === 'GET' && $uri === '/bundles') {
+        BundleController::index();
+        return;
+    }
+
+    // GET /bundles/{slug} — Public bundle detail
+    if ($method === 'GET' && preg_match('#^/bundles/([a-z0-9\-]+)$#', $uri, $m)) {
+        BundleController::showPublic($m[1]);
+        return;
+    }
+
     // GET /categories/tree — Public hierarchical category tree
     if ($method === 'GET' && $uri === '/categories/tree') {
         CategoryController::tree();
@@ -77,6 +91,18 @@ function handleRequest(): void {
     // GET /categories — Public active categories
     if ($method === 'GET' && $uri === '/categories') {
         CategoryController::index();
+        return;
+    }
+
+    // GET /brands — Public active brands
+    if ($method === 'GET' && $uri === '/brands') {
+        BrandController::index();
+        return;
+    }
+
+    // GET /brands/{slug} — Public single brand with active products & bundles
+    if ($method === 'GET' && preg_match('#^/brands/([a-z0-9\-]+)$#', $uri, $m)) {
+        BrandController::showPublic($m[1]);
         return;
     }
 
@@ -294,6 +320,12 @@ function handleRequest(): void {
     // ADMIN INVENTORY ROUTES
     // ========================================
 
+    // GET /admin/inventory/movements — Central stock ledger history
+    if ($method === 'GET' && $uri === '/admin/inventory/movements') {
+        InventoryController::movements();
+        return;
+    }
+
     // GET /admin/inventory/all — every row across all products
     if ($method === 'GET' && $uri === '/admin/inventory/all') {
         InventoryController::showAll();
@@ -343,6 +375,12 @@ function handleRequest(): void {
     // PUT /admin/orders/{id}/status
     if ($method === 'PUT' && preg_match('#^/admin/orders/(\d+)/status$#', $uri, $matches)) {
         OrderController::updateStatus((int) $matches[1]);
+        return;
+    }
+
+    // POST /admin/orders/{id}/returns — Record partial/full return & restocking
+    if ($method === 'POST' && preg_match('#^/admin/orders/(\d+)/returns$#', $uri, $matches)) {
+        OrderController::recordReturn((int) $matches[1]);
         return;
     }
 
@@ -451,6 +489,52 @@ function handleRequest(): void {
     // DELETE /admin/categories/{id}
     if ($method === 'DELETE' && preg_match('#^/admin/categories/(\d+)$#', $uri, $matches)) {
         CategoryController::destroy((int) $matches[1]);
+        return;
+    }
+
+    // ========================================
+    // ADMIN BRAND ROUTES
+    // ========================================
+
+    // GET /admin/brands
+    if ($method === 'GET' && $uri === '/admin/brands') {
+        BrandController::adminIndex();
+        return;
+    }
+
+    // POST /admin/brands/upload-image
+    if ($method === 'POST' && $uri === '/admin/brands/upload-image') {
+        BrandController::uploadImage();
+        return;
+    }
+
+    // GET /admin/brands/{id}
+    if ($method === 'GET' && preg_match('#^/admin/brands/(\d+)$#', $uri, $matches)) {
+        BrandController::adminShow((int) $matches[1]);
+        return;
+    }
+
+    // POST /admin/brands
+    if ($method === 'POST' && $uri === '/admin/brands') {
+        BrandController::store();
+        return;
+    }
+
+    // PUT /admin/brands/{id}/toggle
+    if ($method === 'PUT' && preg_match('#^/admin/brands/(\d+)/toggle$#', $uri, $matches)) {
+        BrandController::toggle((int) $matches[1]);
+        return;
+    }
+
+    // PUT /admin/brands/{id}
+    if ($method === 'PUT' && preg_match('#^/admin/brands/(\d+)$#', $uri, $matches)) {
+        BrandController::update((int) $matches[1]);
+        return;
+    }
+
+    // DELETE /admin/brands/{id}
+    if ($method === 'DELETE' && preg_match('#^/admin/brands/(\d+)$#', $uri, $matches)) {
+        BrandController::destroy((int) $matches[1]);
         return;
     }
 
@@ -809,6 +893,58 @@ function handleRequest(): void {
     // DELETE /admin/blog/{id}
     if ($method === 'DELETE' && preg_match('#^/admin/blog/(\d+)$#', $uri, $matches)) {
         BlogController::destroy((int) $matches[1]);
+        return;
+    }
+
+    // ========================================
+    // ADMIN BUNDLE (COMBO PACK) ROUTES
+    // ========================================
+
+    // GET /admin/bundles
+    if ($method === 'GET' && $uri === '/admin/bundles') {
+        BundleController::adminIndex();
+        return;
+    }
+
+    // POST /admin/bundles/upload-image
+    if ($method === 'POST' && $uri === '/admin/bundles/upload-image') {
+        BundleController::uploadImage();
+        return;
+    }
+
+    // GET /admin/bundles/{id}
+    if ($method === 'GET' && preg_match('#^/admin/bundles/(\d+)$#', $uri, $matches)) {
+        BundleController::show((int) $matches[1]);
+        return;
+    }
+
+    // POST /admin/bundles
+    if ($method === 'POST' && $uri === '/admin/bundles') {
+        BundleController::store();
+        return;
+    }
+
+    // PUT /admin/bundles/{id}/toggle
+    if ($method === 'PUT' && preg_match('#^/admin/bundles/(\d+)/toggle$#', $uri, $matches)) {
+        BundleController::toggle((int) $matches[1]);
+        return;
+    }
+
+    // POST /admin/bundles/{id}/replace-variant
+    if ($method === 'POST' && preg_match('#^/admin/bundles/(\d+)/replace-variant$#', $uri, $matches)) {
+        BundleController::replaceVariant((int) $matches[1]);
+        return;
+    }
+
+    // PUT /admin/bundles/{id}
+    if ($method === 'PUT' && preg_match('#^/admin/bundles/(\d+)$#', $uri, $matches)) {
+        BundleController::update((int) $matches[1]);
+        return;
+    }
+
+    // DELETE /admin/bundles/{id}
+    if ($method === 'DELETE' && preg_match('#^/admin/bundles/(\d+)$#', $uri, $matches)) {
+        BundleController::destroy((int) $matches[1]);
         return;
     }
 

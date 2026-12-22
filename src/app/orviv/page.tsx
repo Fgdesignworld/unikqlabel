@@ -1,13 +1,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useSeo } from "@/hooks/use-seo"
 
 import { ProductCard } from "@/components/product-card"
+import { FeaturedCombosSection } from "@/components/featured-combos"
 import { productService } from "@/services/productService"
+import { brandService } from "@/services/brandService"
 import type { Product } from "@/data/products"
 import { Leaf, Droplets, Heart } from "lucide-react"
 
@@ -18,19 +21,26 @@ export default function OrvivPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Fetch products related to home wellness
-    productService.getPublicProducts().then(products => {
-      // For now, filter locally to simulate brand products
-      const orvivProducts = products.filter(p => 
-        p.category === 'home-wellness' || 
-        p.category === 'kitchen-care' || 
-        p.category === 'laundry-care' ||
-        p.category === 'home-fragrance'
-      )
-      // Fallback if none found
-      setProducts(orvivProducts.length > 0 ? orvivProducts.slice(0, 8) : products.slice(0, 4))
+    let cancelled = false
+    Promise.all([
+      brandService.getPublicBySlug('orviv').catch(() => null),
+      productService.getPublicProducts().catch(() => [] as Product[]),
+    ]).then(([brandRes, allProducts]) => {
+      if (cancelled) return
+      const brandProds = (brandRes?.products || []).map(p => productService.mapApiProduct(p))
+      if (brandProds.length > 0) {
+        setProducts(brandProds.slice(0, 8))
+      } else {
+        // Strict fallback: only unassigned Home Wellness category products (never show other brands' products)
+        const orvivCategories = new Set(['home-wellness', 'cleaning-essentials', 'kitchen-care', 'laundry-care', 'home-fragrance', 'wellness-kits'])
+        const matching = allProducts.filter(
+          p => (!p.brandSlug || p.brandSlug === 'orviv') && orvivCategories.has(p.category)
+        )
+        setProducts(matching.slice(0, 8))
+      }
       setLoading(false)
-    }).catch(() => setLoading(false))
+    })
+    return () => { cancelled = true }
   }, [])
 
   return (
@@ -121,6 +131,16 @@ export default function OrvivPage() {
                 <div key={i} className="rounded-none overflow-hidden animate-pulse" style={{ aspectRatio: '3/4', background: 'rgba(31,77,58,0.06)' }} />
               ))}
             </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-12 rounded-2xl border border-[#C8A96B]/20 bg-white">
+              <p className="text-sm text-[#6A6A60] mb-4">New ORVIV home wellness products are arriving soon.</p>
+              <Link
+                to="/products"
+                className="inline-flex items-center px-6 py-2.5 rounded-full text-xs font-semibold uppercase tracking-widest bg-[#1F4D3A] text-[#FDFBF7] hover:opacity-90 transition-opacity"
+              >
+                Explore Shop
+              </Link>
+            </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-5 lg:gap-8">
               <AnimatePresence mode="popLayout">
@@ -132,6 +152,12 @@ export default function OrvivPage() {
           )}
         </div>
       </section>
+
+      <FeaturedCombosSection
+        brandFilter="orviv"
+        title="ORVIV Combo Packs"
+        subtitle="Curated plant-powered home care bundles for extra monthly savings."
+      />
 
       <Footer />
     </main>

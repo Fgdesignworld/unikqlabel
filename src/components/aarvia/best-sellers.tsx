@@ -12,8 +12,13 @@ function imgUrl(src: string | null | undefined) {
 }
 
 export function BestSellers() {
-  const [products, setProducts] = useState<Product[]>([])
-  const [loading, setLoading] = useState(true)
+  const cachedProds = productService.peekPublicProducts()
+  const [products, setProducts] = useState<Product[]>(() => {
+    if (!cachedProds) return []
+    const best = cachedProds.filter(p => p.bestseller)
+    return (best.length > 0 ? best : cachedProds).slice(0, 6)
+  })
+  const [loading, setLoading] = useState(!cachedProds)
   const [startIdx, setStartIdx] = useState(0)
   const { addItem, setIsCartOpen } = useCart()
   const sliderRef = useRef<HTMLDivElement>(null)
@@ -32,9 +37,9 @@ export function BestSellers() {
   }, [])
 
   return (
-    <section className="py-16 lg:py-20" style={{ background: '#FDFBF7' }}>
+    <section className="py-8 lg:py-10" style={{ background: '#FDFBF7' }}>
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="flex items-center justify-center mb-12">
+        <div className="flex items-center justify-center mb-6">
           <div className="text-center">
             <motion.p
               initial={{ opacity: 0, y: 10 }}
@@ -73,7 +78,7 @@ export function BestSellers() {
         )}
 
 
-        <div className="text-center mt-10">
+        <div className="text-center mt-7">
           <Link to="/products"
             className="inline-flex items-center gap-2 font-semibold tracking-widest uppercase transition-all hover:gap-3"
             style={{ color: '#1F4D3A', fontSize: '0.75rem', letterSpacing: '0.14em' }}>

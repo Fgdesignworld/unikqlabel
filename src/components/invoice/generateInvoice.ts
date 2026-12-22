@@ -2,6 +2,13 @@ import jsPDF, { GState } from 'jspdf';
 
 type RGB = [number, number, number];
 
+interface InvoiceBundleComponent {
+    productName: string;
+    variantLabel?: string | null;
+    qtyPerBundle: number;
+    totalQty?: number;
+}
+
 interface InvoiceItem {
     name: string;
     weight?: string;
@@ -12,6 +19,8 @@ interface InvoiceItem {
     originalPrice?: number;
     discountPercent?: number;
     image?: string;
+    isBundle?: boolean;
+    bundleComponents?: InvoiceBundleComponent[];
 }
 
 interface CustomerDetails {
@@ -483,11 +492,28 @@ export const generateInvoice = async (
         // ── Products Table ───────────────────────────────────────────────────
         y = drawTableHeader(pdf, y);
 
+        const itemTextMaxW = 58; // Keeps >=6mm safe gutter before VARIANT column (MARGIN_X + 104)
+
         items.forEach((item, idx) => {
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(10);
-            const nameLines: string[] = pdf.splitTextToSize(item.name || '', 68);
-            const rowH = Math.max(16, 6 + nameLines.length * 4.5 + 4);
+            const nameLines: string[] = pdf.splitTextToSize(item.name || '', itemTextMaxW);
+
+            const compLines: string[] = [];
+            if (item.bundleComponents && item.bundleComponents.length > 0) {
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(7.5);
+                item.bundleComponents.forEach(c => {
+                    const label = `- ${c.productName}${c.variantLabel ? ` (${c.variantLabel})` : ''} x${c.totalQty ?? c.qtyPerBundle}`;
+                    const wrapped: string[] = pdf.splitTextToSize(label, itemTextMaxW);
+                    compLines.push(...wrapped);
+                });
+            }
+
+            const compLineH = 3.5;
+            const compTopGap = compLines.length > 0 ? 1.8 : 0;
+            const contentBlockH = nameLines.length * 4.4 + compTopGap + compLines.length * compLineH;
+            const rowH = Math.max(16, 6 + contentBlockH + 4);
 
             if (y + rowH > BOTTOM_LIMIT - 8) {
                 pdf.addPage();
@@ -519,14 +545,23 @@ export const generateInvoice = async (
                 pdf.addImage(thumbImg.dataUrl, thumbImg.format, thumbX + 0.4, thumbY + 0.4, thumbSize - 0.8, thumbSize - 0.8);
             }
 
-            // Item name
+            // Item name (+ clean bulleted bundle component lines)
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(10);
             pdf.setTextColor(0, 0, 0);
-            const nameStartY = y + (rowH - nameLines.length * 4.3) / 2 + 3.2;
+            const nameStartY = y + (rowH - contentBlockH) / 2 + 3.2;
             nameLines.forEach((line, li) => {
-                pdf.text(line, thumbX + thumbSize + 4, nameStartY + li * 4.3);
+                pdf.text(line, thumbX + thumbSize + 4, nameStartY + li * 4.4);
             });
+            if (compLines.length > 0) {
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(7.5);
+                pdf.setTextColor(85, 85, 85);
+                const compStartY = nameStartY + nameLines.length * 4.4 + 1.4;
+                compLines.forEach((cl, ci) => {
+                    pdf.text(cl, thumbX + thumbSize + 4, compStartY + ci * compLineH);
+                });
+            }
 
             // Variant
             const variantX = MARGIN_X + 104;

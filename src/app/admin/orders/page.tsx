@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { orderService, type OrdersAnalytics, type ChartDay, type OrderFilters } from '@/services/orderService'
 import { useSettings } from '@/context/settings-context'
 import { useOrdersRefresh } from '@/context/orders-refresh-context'
@@ -9,57 +9,19 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts'
 import {
-  ShoppingCart, TrendingUp, IndianRupee, Calendar, ChevronDown,
-  ChevronLeft, ChevronRight, RefreshCw, Search, X, Filter,
-  Trash2, RotateCcw, AlertTriangle, CreditCard, Smartphone,
-  Banknote, Wallet, Check, Clock, Package, Truck, XCircle,
-  ChevronUp, CalendarDays, SlidersHorizontal, FileText, Loader2,
+  ShoppingCart, TrendingUp, IndianRupee, Calendar,
+  ChevronLeft, ChevronRight, RefreshCw, Search, X,
+  Trash2, RotateCcw, CalendarDays, SlidersHorizontal,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createPortal } from 'react-dom'
 import { AdminSelect } from '@/components/admin/AdminSelect'
-import { generateInvoice } from '@/components/invoice/generateInvoice'
+import {
+  STATUS_CONFIG, PAYMENT_CONFIG, VALID_STATUSES, PERIOD_FILTERS,
+  getDateGroupMeta, PaymentBadge, PaymentStatusPill, ConfirmModal,
+} from './shared'
 
-// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const STATUS_CONFIG: Record<string, { bg: string; text: string; dot: string; border: string; label: string; icon: React.ElementType }> = {
-  pending:    { bg: 'bg-amber-500/10',   text: 'text-amber-400',  dot: 'bg-amber-400',  border: 'border-amber-500/30',  label: 'Pending',    icon: Clock },
-  confirmed:  { bg: 'bg-blue-500/10',    text: 'text-blue-400',   dot: 'bg-blue-400',   border: 'border-blue-500/30',   label: 'Confirmed',  icon: Check },
-  processing: { bg: 'bg-purple-500/10',  text: 'text-purple-400', dot: 'bg-purple-400', border: 'border-purple-500/30', label: 'Processing', icon: Package },
-  shipped:    { bg: 'bg-cyan-500/10',    text: 'text-cyan-400',   dot: 'bg-cyan-400',   border: 'border-cyan-500/30',   label: 'Shipped',    icon: Truck },
-  delivered:  { bg: 'bg-green-500/10',   text: 'text-green-400',  dot: 'bg-green-400',  border: 'border-green-500/30',  label: 'Delivered',  icon: Check },
-  cancelled:  { bg: 'bg-red-500/10',     text: 'text-red-400',    dot: 'bg-red-400',    border: 'border-red-500/30',    label: 'Cancelled',  icon: XCircle },
-}
-
-const PAYMENT_CONFIG: Record<string, { label: string; icon: React.ElementType; color: string }> = {
-  cod:        { label: 'Cash on Delivery', icon: Banknote,    color: 'text-amber-400' },
-  upi:        { label: 'UPI',              icon: Smartphone,  color: 'text-purple-400' },
-  gpay:       { label: 'Google Pay',       icon: Wallet,      color: 'text-blue-400' },
-  phonepay:   { label: 'PhonePe',          icon: Smartphone,  color: 'text-indigo-400' },
-  card:       { label: 'Card',             icon: CreditCard,  color: 'text-cyan-400' },
-  netbanking: { label: 'Net Banking',      icon: CreditCard,  color: 'text-green-400' },
-  razorpay:   { label: 'Razorpay',         icon: CreditCard,  color: 'text-blue-400' },
-  other:      { label: 'Other',            icon: IndianRupee, color: 'text-gray-400' },
-  unknown:    { label: 'Not set',          icon: IndianRupee, color: 'text-gray-600' },
-}
-
-const VALID_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']
-const PERIOD_FILTERS = [
-  { label: 'All',   value: 'all' },
-  { label: 'Today', value: 'today' },
-  { label: 'Week',  value: 'week' },
-  { label: 'Month', value: 'month' },
-]
-
-// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-function fmtTime(d: string) {
-  return new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-}
-
-// â”€â”€â”€ Custom Tooltip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Custom Tooltip ---
 function CustomTooltip({ active, payload, label, currency }: any) {
   if (!active || !payload?.length) return null
   return (
@@ -71,52 +33,53 @@ function CustomTooltip({ active, payload, label, currency }: any) {
   )
 }
 
-// â”€â”€â”€ Analytics Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Analytics Cards ---
 function AnalyticsCards({ analytics, settings }: { analytics: OrdersAnalytics; settings: any }) {
   const cards = [
-    { label: 'Today',      data: analytics.today, icon: Calendar,     color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/20' },
-    { label: 'This Week',  data: analytics.week,  icon: TrendingUp,   color: 'text-amber-400',  bg: 'bg-amber-500/10',  border: 'border-amber-500/20' },
-    { label: 'This Month', data: analytics.month, icon: ShoppingCart, color: 'text-purple-400', bg: 'bg-purple-500/10', border: 'border-purple-500/20' },
-    { label: 'All Time',   data: analytics.total, icon: IndianRupee,  color: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/20' },
+    { label: 'Today',      data: analytics.today, icon: Calendar,     color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-slate-200/90' },
+    { label: 'This Week',  data: analytics.week,  icon: TrendingUp,   color: 'text-[#B8903E]', bg: 'bg-amber-50',   border: 'border-slate-200/90' },
+    { label: 'This Month', data: analytics.month, icon: ShoppingCart, color: 'text-purple-600',  bg: 'bg-purple-50',  border: 'border-slate-200/90' },
+    { label: 'All Time',   data: analytics.total, icon: IndianRupee,  color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-slate-200/90' },
   ]
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
       {cards.map(card => (
-        <div key={card.label} className={cn("bg-white border rounded-2xl p-4 md:p-5 group hover:border-slate-300 transition-colors", card.border)}>
-          <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-3 transition-transform group-hover:scale-110", card.bg)}>
+        <div key={card.label} className={cn("bg-white border rounded-2xl p-4 flex items-center gap-3.5 hover:border-slate-300 transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.03)]", card.border)}>
+          <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", card.bg)}>
             <card.icon className={cn("w-5 h-5", card.color)} />
           </div>
-          <p className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">{card.data.count}</p>
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mt-0.5">{card.label} Orders</p>
-          <p className="text-xs font-bold text-gray-400 mt-1">{settings?.currency_symbol || '₹'}{card.data.revenue.toLocaleString('en-IN')}</p>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">{card.label} Orders</p>
+            <p className="text-xl font-bold text-slate-900 tracking-tight tabular-nums leading-tight">{card.data.count}</p>
+            <p className="text-xs font-semibold text-slate-500 mt-0.5 tabular-nums">{settings?.currency_symbol || '₹'}{card.data.revenue.toLocaleString('en-IN')}</p>
+          </div>
         </div>
       ))}
     </div>
   )
 }
 
-// â”€â”€â”€ Status Breakdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function StatusBreakdown({ byStatus }: { byStatus: Record<string, number> }) {
   const total = Object.values(byStatus).reduce((a, b) => a + b, 0) || 1
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-5">
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-4">Order Status Breakdown</p>
-      <div className="space-y-2.5">
+    <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">Order Status Breakdown</p>
+      <div className="space-y-2">
         {VALID_STATUSES.map(s => {
           const cfg = STATUS_CONFIG[s]
           const count = byStatus[s] ?? 0
           const pct = Math.round((count / total) * 100)
           const Icon = cfg.icon
           return (
-            <div key={s} className="flex items-center gap-3">
-              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center shrink-0", cfg.bg)}>
+            <div key={s} className="flex items-center gap-2.5">
+              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border", cfg.bg, cfg.border)}>
                 <Icon className={cn("w-3 h-3", cfg.text)} />
               </div>
-              <span className="text-gray-400 text-xs w-20 capitalize">{cfg.label}</span>
-              <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                <div className={cn("h-full rounded-full transition-all duration-700", cfg.dot.replace('bg-', 'bg-'))} style={{ width: `${pct}%` }} />
+              <span className="text-slate-600 text-xs font-medium w-20 capitalize">{cfg.label}</span>
+              <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div className={cn("h-full rounded-full transition-all duration-700", cfg.dot)} style={{ width: `${pct}%` }} />
               </div>
-              <span className="text-xs font-bold text-slate-700 w-6 text-right">{count}</span>
+              <span className="text-xs font-semibold text-slate-800 w-7 text-right tabular-nums">{count}</span>
             </div>
           )
         })}
@@ -125,29 +88,28 @@ function StatusBreakdown({ byStatus }: { byStatus: Record<string, number> }) {
   )
 }
 
-// â”€â”€â”€ Payment Breakdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function PaymentBreakdown({ byPayment }: { byPayment: Record<string, number> }) {
   const entries = Object.entries(byPayment).sort((a, b) => b[1] - a[1])
   const total = entries.reduce((a, [, v]) => a + v, 0) || 1
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-5">
-      <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-4">Payment Methods</p>
+    <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3">Payment Methods</p>
       {entries.length === 0 ? (
-        <p className="text-gray-600 text-xs text-center py-3">No payment data yet</p>
+        <p className="text-slate-400 text-xs text-center py-3">No payment data yet</p>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {entries.map(([method, count]) => {
             const cfg = PAYMENT_CONFIG[method] ?? PAYMENT_CONFIG.other
             const pct = Math.round((count / total) * 100)
             const Icon = cfg.icon
             return (
-              <div key={method} className="flex items-center gap-3">
+              <div key={method} className="flex items-center gap-2.5">
                 <Icon className={cn("w-4 h-4 shrink-0", cfg.color)} />
-                <span className="text-gray-400 text-xs w-24 truncate">{cfg.label}</span>
-                <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full bg-amber-500/60 rounded-full transition-all duration-700" style={{ width: `${pct}%` }} />
+                <span className="text-slate-600 text-xs font-medium w-28 truncate">{cfg.label}</span>
+                <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-amber-500 rounded-full transition-all duration-700" style={{ width: `${pct}%` }} />
                 </div>
-                <span className="text-xs font-bold text-slate-700 w-6 text-right">{count}</span>
+                <span className="text-xs font-semibold text-slate-800 w-7 text-right tabular-nums">{count}</span>
               </div>
             )
           })}
@@ -157,22 +119,21 @@ function PaymentBreakdown({ byPayment }: { byPayment: Record<string, number> }) 
   )
 }
 
-// â”€â”€â”€ Orders Chart â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function OrdersChart({ chartData, currency }: { chartData: ChartDay[]; currency?: string }) {
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
-      <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+    <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+      <div className="px-4 py-3.5 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Orders &amp; Revenue</h3>
-          <p className="text-[10px] text-gray-500 mt-0.5">Last 14 days</p>
+          <h3 className="text-sm font-semibold text-slate-900">Orders &amp; Revenue</h3>
+          <p className="text-[11px] text-slate-500 mt-0.5">Last 14 days</p>
         </div>
-        <div className="flex items-center gap-4 text-[10px] font-bold text-gray-500">
+        <div className="flex items-center gap-4 text-xs font-medium text-slate-600">
           <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500" />Orders</span>
-          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-green-500" />Revenue</span>
+          <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500" />Revenue</span>
         </div>
       </div>
       <div className="p-4">
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height={180}>
           <AreaChart data={chartData} margin={{ left: -20, right: 8 }}>
             <defs>
               <linearGradient id="orders" x1="0" y1="0" x2="0" y2="1">
@@ -185,8 +146,8 @@ function OrdersChart({ chartData, currency }: { chartData: ChartDay[]; currency?
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-            <XAxis dataKey="day" stroke="#CBD5E1" tick={{ fill: '#94A3B8', fontSize: 9, fontWeight: 700 }} />
-            <YAxis stroke="#CBD5E1" tick={{ fill: '#94A3B8', fontSize: 9 }} />
+            <XAxis dataKey="day" stroke="#CBD5E1" tick={{ fill: '#64748B', fontSize: 10, fontWeight: 600 }} />
+            <YAxis stroke="#CBD5E1" tick={{ fill: '#64748B', fontSize: 10 }} />
             <Tooltip content={<CustomTooltip currency={currency} />} />
             <Area type="monotone" dataKey="orders" name="orders" stroke="#f59e0b" strokeWidth={2} fill="url(#orders)" />
             <Area type="monotone" dataKey="revenue" name="revenue" stroke="#22c55e" strokeWidth={1.5} fill="url(#revenue)" />
@@ -197,366 +158,104 @@ function OrdersChart({ chartData, currency }: { chartData: ChartDay[]; currency?
   )
 }
 
-// â”€â”€â”€ Payment Badge â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function PaymentBadge({ method }: { method?: string | null }) {
-  if (!method) return null
-  const cfg = PAYMENT_CONFIG[method] ?? PAYMENT_CONFIG.other
-  const Icon = cfg.icon
-  return (
-    <span className={cn("flex items-center gap-1 text-[9px] font-black uppercase tracking-wider", cfg.color)}>
-      <Icon className="w-3 h-3" />{cfg.label}
-    </span>
-  )
-}
-
-// â”€â”€â”€ Confirm Delete Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function ConfirmModal({
-  title, message, confirmText = 'Confirm', isDangerous = false, onConfirm, onCancel,
-}: { title: string; message: string; confirmText?: string; isDangerous?: boolean; onConfirm: () => void; onCancel: () => void }) {
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => {
-    setMounted(true)
-    return () => setMounted(false)
-  }, [])
-
-  if (!mounted) return null
-
-  return createPortal(
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[6px]"
-      onClick={onCancel}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 16 }}
-        transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-        className="w-full max-w-sm bg-slate-50/95 border border-[#C9A45C]/20 rounded-2xl p-6 shadow-2xl shadow-[#C9A45C]/5 backdrop-blur-md"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center mb-4", isDangerous ? "bg-red-500/10" : "bg-[#C9A45C]/10")}>
-          <AlertTriangle className={cn("w-6 h-6", isDangerous ? "text-red-400" : "text-[#C9A45C]")} />
-        </div>
-        <h2 className="text-slate-900 font-black text- mb-2 tracking-wide font-sans">{title}</h2>
-        <p className="text-gray-400 text-sm mb-6 leading-relaxed">{message}</p>
-        <div className="flex gap-3">
-          <button onClick={onCancel} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-slate-200 text-gray-400 hover:text-slate-900 hover:border-slate-300 transition-all hover:bg-white/5">
-            Cancel
-          </button>
-          <button onClick={onConfirm} className={cn("flex-1 py-2.5 rounded-xl text-sm font-black transition-all", isDangerous ? "bg-red-600 hover:bg-red-500 text-white" : "bg-[#C9A45C] hover:bg-[#D4B16A] text-black shadow-lg shadow-[#C9A45C]/10")}>
-            {confirmText}
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>,
-    document.body
-  )
-}
-
-// â”€â”€â”€ Order Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function OrderCard({ order, expanded, onToggle, onStatusChange, onPaymentChange, onDelete, isTrash, onRestore, onForceDelete, settings }: {
+// ─── Order Row (Navigates to Dedicated Detail Page) ─────────────────────────────
+function OrderRow({
+  order, onOpen, onStatusChange, isTrash, onRestore, onForceDelete, settings,
+}: {
   order: any
-  expanded: boolean
-  onToggle: () => void
+  onOpen: (id: number) => void
   onStatusChange: (id: number, status: string) => void
-  onPaymentChange: (id: number, method: string) => void
-  onDelete: (id: number) => void
   isTrash: boolean
   onRestore: (id: number) => void
   onForceDelete: (id: number) => void
   settings: any
 }) {
-  const [detail, setDetail] = useState<any>(null)
-  const [loadingDetail, setLoadingDetail] = useState(false)
-  const [downloadingInvoice, setDownloadingInvoice] = useState(false)
   const cfg = STATUS_CONFIG[order.status] || STATUS_CONFIG['pending']
-  const StatusIcon = cfg.icon
-
-  const statusOptions = React.useMemo(() => {
-    return VALID_STATUSES.map(s => ({
-      value: s,
-      label: STATUS_CONFIG[s].label,
-    }))
-  }, [])
-
-  const paymentOptions = React.useMemo(() => {
-    return Object.entries(PAYMENT_CONFIG)
-      .filter(([k]) => k !== 'unknown')
-      .map(([k, v]) => ({
-        value: k,
-        label: v.label,
-      }))
-  }, [])
-
-  const handleDownloadInvoice = async () => {
-    if (!detail || downloadingInvoice) return
-    setDownloadingInvoice(true)
-    try {
-      await generateInvoice('', detail.invoice_number || order.invoice_number, true, {
-        customerDetails: {
-          name: detail.customer_name || order.customer_name || '',
-          phone: detail.phone || order.phone || '',
-          address: detail.address || '',
-          city: detail.city || '',
-          pincode: detail.pincode || '',
-        },
-        items: (detail.items || []).map((item: any) => ({
-          name: item.product_name || '',
-          weight: item.weight || '',
-          size: item.size_label || undefined,
-          color: item.color_name || undefined,
-          quantity: Number(item.qty) || 1,
-          price: Number(item.price) || 0,
-          originalPrice: item.original_price ? Number(item.original_price) : undefined,
-          discountPercent: item.discount_percent ? Number(item.discount_percent) : undefined,
-          image: item.image_url || undefined,
-        })),
-        subtotal: Number(detail.subtotal) || 0,
-        delivery: Number(detail.delivery) === 0 ? 'Free' : Number(detail.delivery) || 0,
-        discount: Number(detail.discount_amount) || 0,
-        couponCode: detail.coupon_code || null,
-        total: Number(detail.total) || 0,
-        date: fmtDate(detail.created_at || order.created_at),
-        settings: {
-          site_name: settings?.site_name,
-          logo_url: settings?.logo_url,
-          whatsapp: settings?.whatsapp,
-          phone: settings?.phone,
-          currency_symbol: settings?.currency_symbol,
-          theme_color: settings?.theme_color,
-        },
-      })
-    } finally {
-      setDownloadingInvoice(false)
-    }
-  }
-
-  const loadDetail = async () => {
-    if (detail) return
-    setLoadingDetail(true)
-    try { setDetail(await orderService.getById(order.id)) } catch {}
-    finally { setLoadingDetail(false) }
-  }
-
-  const handleToggle = () => { onToggle(); if (!expanded) loadDetail() }
+  const statusOptions = React.useMemo(
+    () => VALID_STATUSES.map(s => ({ value: s, label: STATUS_CONFIG[s].label })),
+    []
+  )
+  const timeStr = new Date(order.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
 
   return (
-    <div className={cn("bg-white border rounded-2xl overflow-hidden transition-colors", expanded ? "border-slate-300" : "border-slate-200/80 hover:border-slate-300")}>
-      {/* Row header */}
-      <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 transition-colors gap-3" onClick={handleToggle}>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap mb-0.5">
-            <p className="text-amber-500 font-black text-xs tracking-wide">{order.invoice_number}</p>
-            <span className={cn("px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest border inline-flex items-center gap-1", cfg.bg, cfg.text, cfg.border)}>
-              <div className={cn("w-1.5 h-1.5 rounded-full", cfg.dot)} />
-              {cfg.label}
-            </span>
-            {order.payment_method && <PaymentBadge method={order.payment_method} />}
-          </div>
-          <p className="text-slate-800 font-bold text-sm truncate">{order.customer_name}</p>
-          <p className="text-gray-500 text-xs">{order.phone}</p>
+    <div
+      onClick={() => onOpen(order.id)}
+      className="flex items-center justify-between px-4 py-3.5 bg-white hover:bg-slate-50/90 transition-colors cursor-pointer gap-3 group"
+    >
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[#926B22] font-bold text-xs font-mono tracking-tight group-hover:underline">
+            {order.invoice_number}
+          </span>
+          <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-semibold border inline-flex items-center gap-1.5', cfg.bg, cfg.text, cfg.border)}>
+            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', cfg.dot)} />
+            {cfg.label}
+          </span>
+          {order.payment_method && <PaymentBadge method={order.payment_method} />}
+          <PaymentStatusPill status={order.payment_status} paymentId={order.razorpay_payment_id} />
         </div>
-        <div className="flex flex-col items-end gap-1 shrink-0">
-          <p className="text-slate-900 font-black text-">{settings?.currency_symbol || '₹'}{Number(order.total).toLocaleString('en-IN')}</p>
-          <p className="text-gray-600 text-[10px]">{fmtDate(order.created_at)}</p>
-          <p className="text-gray-700 text-[9px]">{fmtTime(order.created_at)}</p>
-          {expanded ? <ChevronUp className="w-4 h-4 text-gray-500 mt-0.5" /> : <ChevronDown className="w-4 h-4 text-gray-500 mt-0.5" />}
+        <div className="flex items-center gap-2 flex-wrap text-xs">
+          <span className="text-slate-900 font-semibold text-sm truncate">{order.customer_name}</span>
+          <span className="text-slate-300">·</span>
+          <span className="text-slate-700 font-medium tabular-nums">{order.phone}</span>
+          {order.city && (
+            <>
+              <span className="hidden sm:inline text-slate-300">·</span>
+              <span className="hidden sm:inline text-slate-500">{order.city}</span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Expanded Detail */}
-      {expanded && (
-        <div className="border-t border-slate-200 bg-slate-50 p-4 space-y-5">
-          {loadingDetail ? (
-            <div className="flex justify-center py-6">
-              <div className="animate-spin w-5 h-5 border-2 border-amber-500 border-t-transparent rounded-full" />
-            </div>
-          ) : detail ? (
-            <>
-              {/* Info Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                {/* Address */}
-                <div className="space-y-1">
-                  <p className="text-gray-500 text-[10px] font-black uppercase tracking-widest">Shipping Address</p>
-                  <p className="text-slate-700 font-medium text-sm">{detail.address}</p>
-                  <p className="text-gray-400 text-xs">{detail.city} – {detail.pincode}</p>
-                  {detail.notes && <p className="text-gray-600 text-xs italic">"{detail.notes}"</p>}
-                </div>
+      <div className="flex items-center gap-3 shrink-0">
+        {isTrash ? (
+          <div className="hidden sm:flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => onRestore(order.id)}
+              className="px-2.5 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold cursor-pointer"
+            >
+              Restore
+            </button>
+            <button
+              type="button"
+              onClick={() => onForceDelete(order.id)}
+              className="px-2.5 h-8 rounded-lg bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 text-xs font-semibold cursor-pointer"
+            >
+              Delete
+            </button>
+          </div>
+        ) : (
+          <div
+            onClick={e => e.stopPropagation()}
+            onKeyDown={e => e.stopPropagation()}
+            className="hidden sm:block w-32"
+            title="Quick update order status"
+          >
+            <AdminSelect
+              value={order.status}
+              onChange={val => onStatusChange(order.id, val)}
+              options={statusOptions}
+              variant="small"
+              className="h-8 py-1 px-2.5 text-xs font-semibold rounded-lg border-slate-200 bg-white hover:border-slate-300"
+            />
+          </div>
+        )}
 
-                {/* Status Update */}
-                {!isTrash && (
-                  <div className="space-y-1">
-                    <p className="text-gray-500 text-[10px] font-black uppercase tracking-widest">Update Status</p>
-                    <AdminSelect
-                      value={order.status}
-                      onChange={val => onStatusChange(order.id, val)}
-                      options={statusOptions}
-                      variant="small"
-                    />
-                  </div>
-                )}
-
-                {/* Payment Method */}
-                {!isTrash && (
-                  <div className="space-y-1">
-                    <p className="text-gray-500 text-[10px] font-black uppercase tracking-widest">Payment Method</p>
-                    <AdminSelect
-                      value={order.payment_method ?? ''}
-                      onChange={val => onPaymentChange(order.id, val)}
-                      options={paymentOptions}
-                      placeholder="-- Not Set --"
-                      variant="small"
-                    />
-                    {order.payment_ref && <p className="text-gray-500 text-[10px]">Ref: {order.payment_ref}</p>}
-                    {/* Razorpay payment status badge */}
-                    {detail.payment_status && (
-                      <div className="mt-1">
-                        <span className={cn(
-                          "inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full",
-                          detail.payment_status === 'paid'    && "bg-green-500/15 text-green-400",
-                          detail.payment_status === 'pending' && "bg-amber-500/15 text-amber-400",
-                          detail.payment_status === 'failed'  && "bg-red-500/15 text-red-400",
-                        )}>
-                          <div className={cn(
-                            "w-1.5 h-1.5 rounded-full",
-                            detail.payment_status === 'paid'    && "bg-green-400",
-                            detail.payment_status === 'pending' && "bg-amber-400",
-                            detail.payment_status === 'failed'  && "bg-red-400",
-                          )} />
-                          {detail.payment_status === 'paid' ? 'Paid Online' : detail.payment_status === 'pending' ? 'Payment Pending' : 'Payment Failed'}
-                        </span>
-                        {detail.razorpay_payment_id && (
-                          <p className="text-gray-600 text-[9px] mt-0.5 font-mono">{detail.razorpay_payment_id}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Items Table */}
-              <div>
-                <p className="text-gray-500 text-[10px] font-black uppercase tracking-widest mb-2">Order Items</p>
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-[#F4F6FB]">
-                        <th className="text-left p-3 text-gray-500 font-black uppercase tracking-widest">Item</th>
-                        <th className="text-center p-3 text-gray-500 font-black uppercase tracking-widest">Variant</th>
-                        <th className="text-center p-3 text-gray-500 font-black uppercase tracking-widest">Qty</th>
-                        <th className="text-right p-3 text-gray-500 font-black uppercase tracking-widest">Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(detail.items || []).map((item: any, i: number) => (
-                        <tr key={i} className="border-b border-slate-200/80 last:border-0">
-                          <td className="p-3">
-                            <div className="flex items-center gap-2.5">
-                              {item.image_url ? (
-                                <img
-                                  src={item.image_url}
-                                  alt={item.product_name}
-                                  className="w-10 h-10 rounded-lg object-cover border border-slate-300 shrink-0 bg-[#F4F6FB]"
-                                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-lg border border-slate-200 bg-[#F4F6FB] flex items-center justify-center shrink-0">
-                                  <Package className="w-4 h-4 text-gray-700" />
-                                </div>
-                              )}
-                              <p className="text-slate-700 font-medium">{item.product_name}</p>
-                            </div>
-                          </td>
-                          <td className="p-3 text-center">
-                            {(item.size_label || item.color_name) ? (
-                              <div className="flex flex-wrap gap-1 justify-center">
-                                {item.size_label && (
-                                  <span className="px-2 py-0.5 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-md font-bold">{item.size_label}</span>
-                                )}
-                                {item.color_name && (
-                                  <span className="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-300 rounded-md font-bold">{item.color_name}</span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-gray-700">—</span>
-                            )}
-                          </td>
-                          <td className="p-3 text-center text-gray-400">{item.qty}</td>
-                          <td className="p-3 text-right">
-                            {item.original_price && Number(item.original_price) > Number(item.price) ? (
-                              <div>
-                                <p className="text-[10px] line-through text-gray-600">
-                                  {settings?.currency_symbol || '₹'}{Number(item.original_price * item.qty).toLocaleString('en-IN')}
-                                </p>
-                                <p className="text-amber-400 font-bold">{settings?.currency_symbol || '₹'}{Number(item.total).toLocaleString('en-IN')}</p>
-                                <p className="text-[10px] text-green-400 font-bold">
-                                  SAVE {settings?.currency_symbol || '₹'}{(Number(item.original_price) - Number(item.price)) * Number(item.qty) < 1
-                                    ? ((Number(item.original_price) - Number(item.price)) * Number(item.qty)).toFixed(2)
-                                    : Math.round((Number(item.original_price) - Number(item.price)) * Number(item.qty))}
-                                </p>
-                              </div>
-                            ) : (
-                              <p className="text-amber-400 font-bold">{settings?.currency_symbol || '₹'}{Number(item.total).toLocaleString('en-IN')}</p>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="flex justify-end gap-5 mt-3 text-xs flex-wrap">
-                  <span className="text-gray-500">Subtotal: <span className="text-slate-800 font-bold">{settings?.currency_symbol || '₹'}{Number(detail.subtotal).toLocaleString('en-IN')}</span></span>
-                  {Number(detail.discount_amount) > 0 && (
-                    <span className="text-gray-500">
-                      Coupon
-                      {detail.coupon_code && <span className="text-amber-400 font-mono ml-1">({detail.coupon_code})</span>}:
-                      <span className="text-green-400 font-bold ml-1">-{settings?.currency_symbol || '₹'}{Number(detail.discount_amount).toLocaleString('en-IN')}</span>
-                    </span>
-                  )}
-                  <span className="text-gray-500">Delivery: <span className="text-slate-800 font-bold">{Number(detail.delivery) === 0 ? 'FREE' : `${settings?.currency_symbol || '₹'}${Number(detail.delivery).toLocaleString('en-IN')}`}</span></span>
-                  <span className="text-gray-500">Total: <span className="text-amber-400 font-black">{settings?.currency_symbol || '₹'}{Number(detail.total).toLocaleString('en-IN')}</span></span>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleDownloadInvoice}
-                  disabled={downloadingInvoice}
-                  className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 border border-amber-500/25 rounded-xl text-xs font-black transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  {downloadingInvoice ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-                  {downloadingInvoice ? 'Generating PDF...' : 'Download Invoice'}
-                </button>
-
-                {isTrash ? (
-                  <div className="flex gap-3">
-                    <button onClick={() => onRestore(order.id)} className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20 rounded-xl text-xs font-black transition-all">
-                      <RotateCcw className="w-3.5 h-3.5" /> Restore Order
-                    </button>
-                    <button onClick={() => onForceDelete(order.id)} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 rounded-xl text-xs font-black transition-all">
-                      <Trash2 className="w-3.5 h-3.5" /> Delete Permanently
-                    </button>
-                  </div>
-                ) : (
-                  <button onClick={() => onDelete(order.id)} className="flex items-center gap-2 px-4 py-2 bg-white hover:bg-red-50 text-slate-500 hover:text-red-500 border border-slate-200 hover:border-red-300 rounded-xl text-xs font-bold transition-all">
-                    <Trash2 className="w-3.5 h-3.5" /> Move to Trash
-                  </button>
-                )}
-              </div>
-            </>
-          ) : null}
+        <div className="text-right min-w-[78px]">
+          <p className="text-slate-900 font-bold text-sm tabular-nums">
+            {settings?.currency_symbol || '₹'}{Number(order.total).toLocaleString('en-IN')}
+          </p>
+          <p className="text-slate-500 text-[11px] font-medium tabular-nums">{timeStr}</p>
         </div>
-      )}
+
+        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#B8903E] group-hover:translate-x-0.5 transition-all" />
+      </div>
     </div>
   )
 }
 
-// â”€â”€â”€ Date Range Picker (simple) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Date Range Picker (simple) ---
 function DateRangePicker({ from, to, onChange, onClear }: {
   from: string; to: string
   onChange: (from: string, to: string) => void
@@ -590,11 +289,13 @@ function DateRangePicker({ from, to, onChange, onClear }: {
   )
 }
 
-// â”€â”€â”€ Main Orders Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Main Orders Page ---
 export default function AdminOrdersPage() {
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { settings } = useSettings()
   const { triggerRefresh } = useOrdersRefresh()
+  const initialSearch = searchParams.get('search') || ''
   const highlightId = searchParams.get('highlight') ? Number(searchParams.get('highlight')) : null
   const highlightRef = useRef<HTMLDivElement>(null)
 
@@ -608,8 +309,8 @@ export default function AdminOrdersPage() {
   const [periodFilter, setPeriodFilter]   = useState('all')
   const [statusFilter, setStatusFilter]   = useState('')
   const [paymentFilter, setPaymentFilter] = useState('')
-  const [search, setSearch]               = useState('')
-  const [searchInput, setSearchInput]     = useState('')
+  const [search, setSearch]               = useState(initialSearch)
+  const [searchInput, setSearchInput]     = useState(initialSearch)
   const [dateFrom, setDateFrom]           = useState('')
   const [dateTo, setDateTo]               = useState('')
   const [isTrash, setIsTrash]             = useState(false)
@@ -619,8 +320,6 @@ export default function AdminOrdersPage() {
   const [page, setPage]         = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [total, setTotal]       = useState(0)
-
-  const [expandedOrder, setExpandedOrder] = useState<number | null>(highlightId)
 
   // Confirmation modal
   const [confirmModal, setConfirmModal] = useState<{
@@ -764,12 +463,12 @@ export default function AdminOrdersPage() {
   const visiblePages = pages.filter(p => lastPage <= 7 || p === 1 || p === lastPage || Math.abs(p - page) <= 2)
 
   return (
-    <div className="space-y-5 pb-24 lg:pb-6 animate-in fade-in duration-500">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16 lg:pb-0 animate-in fade-in duration-500">
       {/* Page Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-amber-500 mb-0.5">Admin Panel</p>
-          <h1 className="text-xl md:text-2xl font-black text-slate-900">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B8903E] mb-0.5">Admin Panel</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-snug">
             {isTrash ? 'Trash – Orders' : 'Orders'}
           </h1>
           <p className="text-gray-500 text-xs mt-0.5">
@@ -789,7 +488,7 @@ export default function AdminOrdersPage() {
           )}
           <button
             onClick={handleRefresh} disabled={refreshing}
-            className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-gray-400 hover:text-slate-900 hover:border-slate-300 transition-colors text-xs font-bold"
+            className="inline-flex items-center gap-2 px-3.5 h-9 bg-white border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors text-xs font-semibold cursor-pointer"
           >
             <RefreshCw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
             <span className="hidden sm:inline">Refresh</span>
@@ -802,7 +501,7 @@ export default function AdminOrdersPage() {
 
       {/* Status + Payment breakdown (collapsible) */}
       {analytics && (analytics.by_status || analytics.by_payment) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {analytics.by_status && <StatusBreakdown byStatus={analytics.by_status} />}
           {analytics.by_payment && <PaymentBreakdown byPayment={analytics.by_payment} />}
         </div>
@@ -811,175 +510,247 @@ export default function AdminOrdersPage() {
       {/* Chart */}
       {chartData.length > 0 && <OrdersChart chartData={chartData} currency={settings?.currency_symbol} />}
 
-      {/* â”€â”€ Filter Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-3 space-y-3">
-        {/* Top row: search + filter toggle */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex-1 min-w-48 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search name, phone, invoice…"
-              value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-slate-800 text-xs placeholder-slate-400 focus:outline-none focus:border-amber-500/50 transition-colors"
-            />
-            {searchInput && (
-              <button onClick={() => { setSearchInput(''); setSearch('') }} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white">
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-          <button
-            onClick={() => setShowFilters(v => !v)}
-            className={cn("flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all",
-              showFilters || hasActiveFilters ? "bg-amber-500/10 border-amber-500/30 text-amber-400" : "bg-slate-50 border-slate-300 text-gray-400 hover:text-white"
-            )}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            Filters
-            {hasActiveFilters && <span className="w-1.5 h-1.5 bg-amber-400 rounded-full" />}
-          </button>
-          {hasActiveFilters && (
-            <button onClick={resetFilters} className="text-xs text-gray-500 hover:text-red-400 transition-colors font-bold flex items-center gap-1">
-              <X className="w-3 h-3" /> Clear all
-            </button>
-          )}
-        </div>
+      {/* Orders Container (Integrated Toolbar + Compact List) */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        {/* Filter Toolbar */}
+        <div className="p-4 border-b border-slate-200 bg-[#F8FAFC] space-y-3">
+          {/* Top row: search + quick period tabs + filter toggle */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-wrap">
+            <div className="flex-1 min-w-52 relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search customer name, phone, invoice…"
+                value={searchInput}
+                onChange={e => setSearchInput(e.target.value)}
+                className="w-full h-9 pl-10 pr-8 bg-white border border-slate-200 rounded-lg text-slate-800 text-[13px] font-medium placeholder:text-slate-400 focus:outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10 transition-colors"
+              />
+              {searchInput && (
+                <button onClick={() => { setSearchInput(''); setSearch('') }} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-        {/* Expanded filters */}
-        <AnimatePresence>
-          {showFilters && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden"
-            >
-              <div className="pt-2 border-t border-slate-200 space-y-3">
-                {/* Period + Status + Payment */}
-                <div className="flex flex-wrap gap-2">
-                  {/* Period */}
-                  <div>
-                    <p className="text-[9px] text-gray-600 font-black uppercase tracking-widest mb-1.5">Period</p>
-                    <div className="flex gap-1">
-                      {PERIOD_FILTERS.map(f => (
-                        <button key={f.value} onClick={() => { setPeriodFilter(f.value); setPage(1) }}
-                          className={cn("px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all",
-                            periodFilter === f.value ? "bg-amber-500 text-black" : "bg-white border border-slate-300 text-gray-500 hover:text-white"
-                          )}>
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Status */}
-                  <div>
-                    <p className="text-[9px] text-gray-600 font-black uppercase tracking-widest mb-1.5">Status</p>
-                    <div className="flex gap-1 flex-wrap">
-                      {['', ...VALID_STATUSES].map(s => (
-                        <button key={s} onClick={() => { setStatusFilter(s); setPage(1) }}
-                          className={cn("px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all",
-                            statusFilter === s
-                              ? "bg-amber-500 text-black"
-                              : "bg-white border border-slate-300 text-gray-500 hover:text-white"
-                          )}>
-                          {s === '' ? 'All' : STATUS_CONFIG[s]?.label ?? s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Payment */}
-                  <div>
-                    <p className="text-[9px] text-gray-600 font-black uppercase tracking-widest mb-1.5">Payment</p>
-                    <div className="flex gap-1 flex-wrap">
-                      {['', 'cod', 'upi', 'gpay', 'phonepay', 'card', 'netbanking'].map(pm => (
-                        <button key={pm} onClick={() => { setPaymentFilter(pm); setPage(1) }}
-                          className={cn("px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all",
-                            paymentFilter === pm
-                              ? "bg-amber-500 text-black"
-                              : "bg-white border border-slate-300 text-gray-500 hover:text-white"
-                          )}>
-                          {pm === '' ? 'All' : PAYMENT_CONFIG[pm]?.label ?? pm}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Date Range */}
-                <div>
-                  <p className="text-[9px] text-gray-600 font-black uppercase tracking-widest mb-1.5">Date Range</p>
-                  <DateRangePicker
-                    from={dateFrom} to={dateTo}
-                    onChange={(f, t) => { setDateFrom(f); setDateTo(t); setPage(1) }}
-                    onClear={() => { setDateFrom(''); setDateTo(''); setPage(1) }}
-                  />
-                </div>
-
-                {/* Trash toggle */}
-                <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* 1-Click Date Period Tabs */}
+              <div className="flex items-center gap-1 bg-white p-1 border border-slate-200 rounded-lg">
+                {PERIOD_FILTERS.map(f => (
                   <button
-                    onClick={() => { setIsTrash(v => !v); setPage(1) }}
-                    className={cn("flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-black border transition-all",
-                      isTrash ? "bg-red-500/10 border-red-500/30 text-red-400" : "bg-slate-50 border-slate-300 text-gray-500 hover:text-red-400 hover:border-red-500/30"
+                    key={f.value}
+                    type="button"
+                    onClick={() => { setPeriodFilter(f.value); setPage(1) }}
+                    className={cn(
+                      "px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                      periodFilter === f.value
+                        ? "bg-amber-500 text-black shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                     )}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    {isTrash ? 'Viewing Trash' : 'View Trash'}
-                    {analytics?.trashed != null && analytics.trashed > 0 && (
-                      <span className="bg-red-500/20 text-red-400 text-[9px] font-black px-1.5 py-0.5 rounded-full">{analytics.trashed}</span>
-                    )}
+                    {f.label}
                   </button>
-                </div>
+                ))}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
 
-      {/* Orders List */}
-      <div className="space-y-3">
+              <button
+                onClick={() => setShowFilters(v => !v)}
+                className={cn("inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold border transition-all cursor-pointer",
+                  showFilters || (statusFilter || paymentFilter || dateFrom || dateTo || isTrash) ? "bg-amber-50 border-amber-300 text-[#926B22]" : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300"
+                )}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Filters
+                {hasActiveFilters && <span className="w-1.5 h-1.5 bg-amber-500 rounded-full" />}
+              </button>
+              {hasActiveFilters && (
+                <button onClick={resetFilters} className="text-xs text-slate-500 hover:text-red-600 transition-colors font-semibold flex items-center gap-1 px-2 h-9 cursor-pointer">
+                  <X className="w-3.5 h-3.5" /> Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Expanded filters */}
+          <AnimatePresence>
+            {showFilters && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="pt-3 border-t border-slate-200 space-y-3">
+                  {/* Period + Status + Payment */}
+                  <div className="flex flex-wrap gap-3">
+                    {/* Period */}
+                    <div>
+                      <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1.5">Period</p>
+                      <div className="flex gap-1 bg-white p-1 border border-slate-200 rounded-lg">
+                        {PERIOD_FILTERS.map(f => (
+                          <button key={f.value} onClick={() => { setPeriodFilter(f.value); setPage(1) }}
+                            className={cn("px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                              periodFilter === f.value ? "bg-amber-500 text-black shadow-sm" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                            )}>
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Status */}
+                    <div>
+                      <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1.5">Status</p>
+                      <div className="flex gap-1 flex-wrap bg-white p-1 border border-slate-200 rounded-lg">
+                        {['', ...VALID_STATUSES].map(s => (
+                          <button key={s} onClick={() => { setStatusFilter(s); setPage(1) }}
+                            className={cn("px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                              statusFilter === s
+                                ? "bg-amber-500 text-black shadow-sm"
+                                : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                            )}>
+                            {s === '' ? 'All' : STATUS_CONFIG[s]?.label ?? s}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Payment */}
+                    <div>
+                      <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1.5">Payment</p>
+                      <div className="flex gap-1 flex-wrap bg-white p-1 border border-slate-200 rounded-lg">
+                        {['', 'cod', 'upi', 'gpay', 'phonepay', 'card', 'netbanking'].map(pm => (
+                          <button key={pm} onClick={() => { setPaymentFilter(pm); setPage(1) }}
+                            className={cn("px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                              paymentFilter === pm
+                                ? "bg-amber-500 text-black shadow-sm"
+                                : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                            )}>
+                            {pm === '' ? 'All' : PAYMENT_CONFIG[pm]?.label ?? pm}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Date Range */}
+                  <div>
+                    <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1.5">Date Range</p>
+                    <DateRangePicker
+                      from={dateFrom} to={dateTo}
+                      onChange={(f, t) => { setDateFrom(f); setDateTo(t); setPage(1) }}
+                      onClear={() => { setDateFrom(''); setDateTo(''); setPage(1) }}
+                    />
+                  </div>
+
+                  {/* Trash toggle */}
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => { setIsTrash(v => !v); setPage(1) }}
+                      className={cn("inline-flex items-center gap-2 px-3 h-8 rounded-lg text-xs font-semibold border transition-all cursor-pointer",
+                        isTrash ? "bg-red-50 border-red-200 text-red-700" : "bg-white border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200"
+                      )}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {isTrash ? 'Viewing Trash' : 'View Trash'}
+                      {analytics?.trashed != null && analytics.trashed > 0 && (
+                        <span className="bg-red-100 text-red-700 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">{analytics.trashed}</span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Date-grouped Orders List */}
         {orders.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
-            <ShoppingCart className="w-8 h-8 text-gray-700 mx-auto mb-3" />
-            <p className="text-gray-500 font-medium text-sm">
+          <div className="p-12 text-center">
+            <ShoppingCart className="w-8 h-8 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-500 font-medium text-sm">
               {isTrash ? 'Trash is empty' : 'No orders found'}
             </p>
             {hasActiveFilters && (
-              <button onClick={resetFilters} className="mt-2 text-amber-500 text-sm font-bold hover:text-amber-400 transition-colors">
+              <button onClick={resetFilters} className="mt-2 text-[#B8903E] text-sm font-semibold hover:text-[#926B22] transition-colors">
                 Clear filters
               </button>
             )}
           </div>
         ) : (
-          <AnimatePresence initial={false}>
-            {orders.map(order => (
-              <motion.div
-                key={order.id}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97 }}
-                ref={order.id === highlightId ? highlightRef : undefined}
-                className={cn("rounded-2xl transition-all duration-700", order.id === highlightId && 'ring-2 ring-amber-500/60 shadow-lg shadow-amber-500/10')}
-              >
-                <OrderCard
-                  order={order}
-                  expanded={expandedOrder === order.id}
-                  onToggle={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                  onStatusChange={handleStatusChange}
-                  onPaymentChange={handlePaymentChange}
-                  onDelete={handleDelete}
-                  isTrash={isTrash}
-                  onRestore={handleRestore}
-                  onForceDelete={handleForceDelete}
-                  settings={settings}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
+          <div>
+            {(() => {
+              const groups: Array<{
+                key: string
+                heading: string
+                sub: string
+                isToday: boolean
+                revenue: number
+                items: any[]
+              }> = []
+              for (const o of orders) {
+                const meta = getDateGroupMeta(o.created_at)
+                const last = groups[groups.length - 1]
+                if (!last || last.key !== meta.key) {
+                  groups.push({
+                    ...meta,
+                    revenue: Number(o.total) || 0,
+                    items: [o],
+                  })
+                } else {
+                  last.items.push(o)
+                  last.revenue += Number(o.total) || 0
+                }
+              }
+
+              return groups.map((group) => (
+                <div key={group.key} className="border-b border-slate-200 last:border-b-0">
+                  {/* Date Heading */}
+                  <div className={cn(
+                    "px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between gap-2 flex-wrap",
+                    group.isToday ? "bg-amber-50/60" : "bg-[#F8FAFC]"
+                  )}>
+                    <div className="flex items-center gap-2">
+                      <CalendarDays className={cn("w-3.5 h-3.5", group.isToday ? "text-[#B8903E]" : "text-slate-400")} />
+                      <span className="text-xs font-bold text-slate-900">{group.heading}</span>
+                      {group.sub && <span className="text-xs font-medium text-slate-500">· {group.sub}</span>}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                      <span className="text-slate-600">{group.items.length} {group.items.length === 1 ? 'order' : 'orders'}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800">
+                        {settings?.currency_symbol || '₹'}{group.revenue.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Orders for this date */}
+                  <div className="divide-y divide-slate-200/70">
+                    <AnimatePresence initial={false}>
+                      {group.items.map(order => (
+                        <motion.div
+                          key={order.id}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.98 }}
+                          ref={order.id === highlightId ? highlightRef : undefined}
+                          className={cn("transition-all duration-500", order.id === highlightId && 'ring-2 ring-inset ring-amber-500/60 bg-amber-50/30')}
+                        >
+                          <OrderRow
+                            order={order}
+                            onOpen={(orderId) => navigate(`/admin/orders/${orderId}`)}
+                            onStatusChange={handleStatusChange}
+                            isTrash={isTrash}
+                            onRestore={handleRestore}
+                            onForceDelete={handleForceDelete}
+                            settings={settings}
+                          />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              ))
+            })()}
+          </div>
         )}
       </div>
 

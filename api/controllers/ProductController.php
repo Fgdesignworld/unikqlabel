@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../models/Product.php';
 require_once __DIR__ . '/../models/Category.php';
+require_once __DIR__ . '/../models/Brand.php';
 require_once __DIR__ . '/../models/Inventory.php';
 require_once __DIR__ . '/../middleware/auth.php';
 require_once __DIR__ . '/../helpers/upload.php';
@@ -19,6 +20,11 @@ class ProductController {
         $filters = [];
         // Sanitize/validate every query parameter — never pass raw GET values to the model
         if (!empty($_GET['category']))  $filters['category']  = sanitizeInput($_GET['category'], 50);
+        if (!empty($_GET['brand']))     $filters['brand']     = sanitizeInput($_GET['brand'], 120);
+        if (!empty($_GET['brand_id'])) {
+            $bid = validateInt($_GET['brand_id'], 1);
+            if ($bid !== null) $filters['brand_id'] = $bid;
+        }
         if (isset($_GET['veg']))        $filters['is_veg']    = $_GET['veg'] === 'true' ? 1 : 0;
         if (isset($_GET['min_price']))  $filters['min_price'] = validateFloat($_GET['min_price'], 0, 1000000) ?? 0;
         if (isset($_GET['max_price']))  $filters['max_price'] = validateFloat($_GET['max_price'], 0, 1000000) ?? 1000000;
@@ -66,8 +72,21 @@ class ProductController {
         requireAuth();
         $products = Product::getAll();
 
+        $stockSummary   = [];
+        $allVariantRows = [];
+        try {
+            $stockSummary   = Inventory::getAllStockSummary();
+            $allVariantRows = Inventory::getAllInventoryRows();
+        } catch (\Throwable $e) {
+            // Safe fallback if inventory/reservation tables are unavailable
+        }
+
         foreach ($products as &$p) {
             self::normalizeProduct($p);
+            $pid = (int) $p['id'];
+            $stats = $stockSummary[$pid] ?? null;
+            $p['total_stock']       = $stats !== null ? $stats['total_stock'] : null;
+            $p['variant_inventory'] = $allVariantRows[$pid] ?? null;
         }
 
         echo json_encode(['products' => $products]);
@@ -107,6 +126,35 @@ class ProductController {
             http_response_code(400);
             echo json_encode(['error' => 'Invalid category']);
             return;
+        }
+
+        if (array_key_exists('brand_id', $input)) {
+            $rawBid = $input['brand_id'];
+            if ($rawBid === null || $rawBid === '') {
+                $input['brand_id'] = null;
+            } else {
+                if (!Brand::hasColumnOn('products')) {
+                    http_response_code(409);
+                    echo json_encode(['error' => 'Cannot assign brand yet: database migration for products.brand_id has not been run on this server.']);
+                    return;
+                }
+                $bid = validateInt($rawBid, 1);
+                if ($bid === null || !Brand::findById($bid)) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'Invalid brand selected']);
+                    return;
+                }
+                $input['brand_id'] = $bid;
+            }
+        }
+
+        if (array_key_exists('variants_json', $input)) {
+            $vErr = self::validateVariantLabels($input['variants_json']);
+            if ($vErr !== null) {
+                http_response_code(400);
+                echo json_encode(['error' => $vErr]);
+                return;
+            }
         }
 
         try {
@@ -173,6 +221,41 @@ class ProductController {
             $input['price'] = (float) $input['price'];
         }
 
+        if (array_key_exists('brand_id', $input)) {
+            $rawBid = $input['brand_id'];
+            if ($rawBid === null || $rawBid === '') {
+                $input['brand_id'] = null;
+            } else {
+                if (!Brand::hasColumnOn('products')) {
+                    http_response_code(409);
+                    echo json_encode(['error' => 'Cannot assign brand yet: database migration for products.brand_id has not been run on this server.']);
+                    return;
+                }
+                $bid = validateInt($rawBid, 1);
+                if ($bid === null || !Brand::findById($bid)) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'Invalid brand selected']);
+                    return;
+                }
+                $input['brand_id'] = $bid;
+            }
+        }
+
+        if (array_key_exists('variants_json', $input)) {
+            $vErr = self::validateVariantLabels($input['variants_json']);
+            if ($vErr !== null) {
+                http_response_code(400);
+                echo json_encode(['error' => $vErr]);
+                return;
+            }
+            $conflictErr = self::checkRemovedBundleVariants($id, $product, $input['variants_json']);
+            if ($conflictErr !== null) {
+                http_response_code(409);
+                echo json_encode(['error' => $conflictErr]);
+                return;
+            }
+        }
+
         try {
             Product::update($id, $input);
             $updated = Product::findById($id);
@@ -216,6 +299,24 @@ class ProductController {
         if (!$product) {
             http_response_code(404);
             echo json_encode(['error' => 'Product not found']);
+            return;
+        }
+
+        // Protect products referenced by any Combo Pack
+        $db = getDB();
+        $bStmt = $db->prepare("
+            SELECT DISTINCT b.name
+            FROM bundle_items bi
+            JOIN bundles b ON b.id = bi.bundle_id
+            WHERE bi.product_id = :pid
+        ");
+        $bStmt->execute(['pid' => $id]);
+        $bundleNames = $bStmt->fetchAll(PDO::FETCH_COLUMN);
+        if (!empty($bundleNames)) {
+            http_response_code(409);
+            echo json_encode([
+                'error' => 'Cannot delete this product because it is used in Combo Pack(s): ' . implode(', ', $bundleNames) . '. Remove it from those Combo Packs first.',
+            ]);
             return;
         }
 
@@ -290,5 +391,82 @@ class ProductController {
             ? (float) $p['discount_price']
             : null;
         $p['rating']         = (float) ($p['rating'] ?? 0);
+        $p['brand_id']       = isset($p['brand_id']) && $p['brand_id'] !== null ? (int) $p['brand_id'] : null;
+        $p['brand_name']     = $p['brand_name'] ?? null;
+        $p['brand_slug']     = $p['brand_slug'] ?? null;
+    }
+
+    /**
+     * Validate variants_json: trim labels and reject case-insensitive duplicates.
+     */
+    private static function validateVariantLabels(mixed &$variants): ?string {
+        if ($variants === null || $variants === '') return null;
+        if (!is_array($variants)) return 'variants_json must be an array';
+
+        $seen = [];
+        foreach ($variants as &$v) {
+            if (!is_array($v)) return 'Each variant must be an object';
+            $label = trim((string) ($v['label'] ?? ''));
+            if ($label === '') return 'Variant label cannot be empty';
+            $norm = strtolower($label);
+            if (isset($seen[$norm])) {
+                return "Duplicate variant label '{$label}' (case-insensitive duplicates are not allowed).";
+            }
+            $seen[$norm] = true;
+            $v['label'] = $label;
+        }
+        unset($v);
+        return null;
+    }
+
+    /**
+     * Block deleting or renaming variants currently referenced by bundle_items.
+     */
+    private static function checkRemovedBundleVariants(int $productId, array $existingProduct, mixed $newVariants): ?string {
+        $oldRaw = !empty($existingProduct['variants_json'])
+            ? (is_string($existingProduct['variants_json']) ? json_decode($existingProduct['variants_json'], true) : $existingProduct['variants_json'])
+            : [];
+        if (!is_array($oldRaw) || empty($oldRaw)) return null;
+
+        $newKeys = [];
+        if (is_array($newVariants)) {
+            foreach ($newVariants as $v) {
+                if (isset($v['label'])) {
+                    $newKeys[strtolower(trim((string) $v['label']))] = true;
+                }
+            }
+        }
+
+        $removed = [];
+        foreach ($oldRaw as $ov) {
+            if (!isset($ov['label'])) continue;
+            $k = strtolower(trim((string) $ov['label']));
+            if ($k !== '' && !isset($newKeys[$k])) {
+                $removed[$k] = trim((string) $ov['label']);
+            }
+        }
+        if (empty($removed)) return null;
+
+        $db = getDB();
+        $stmt = $db->prepare("
+            SELECT bi.variant_key, bi.variant_label, b.name AS bundle_name
+            FROM bundle_items bi
+            JOIN bundles b ON b.id = bi.bundle_id
+            WHERE bi.product_id = :pid
+        ");
+        $stmt->execute(['pid' => $productId]);
+        $refs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $conflicts = [];
+        foreach ($refs as $r) {
+            $vk = $r['variant_key'];
+            if (isset($removed[$vk])) {
+                $conflicts[] = "'{$removed[$vk]}' (in {$r['bundle_name']})";
+            }
+        }
+        if (!empty($conflicts)) {
+            return 'Cannot remove or rename variant(s) referenced by Combo Packs: ' . implode(', ', array_unique($conflicts)) . '. Use Replace Variant in Combo Packs first.';
+        }
+        return null;
     }
 }

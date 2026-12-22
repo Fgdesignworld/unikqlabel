@@ -69,33 +69,52 @@ class OrderController {
 
         $items = [];
         foreach ($input['cart_items'] as $cartItem) {
-            if (empty($cartItem['name']) || empty($cartItem['price']) || empty($cartItem['quantity'])) {
-                http_response_code(400);
-                echo json_encode(['error' => 'Each cart item must have name, price, and quantity']);
-                return;
-            }
+            $isBundle = (isset($cartItem['item_type']) && $cartItem['item_type'] === 'bundle') || !empty($cartItem['bundle_id']);
+            if ($isBundle) {
+                if (empty($cartItem['bundle_id']) || empty($cartItem['quantity'])) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'Each Combo Pack item must have bundle_id and quantity']);
+                    return;
+                }
+                $items[] = [
+                    'item_type'  => 'bundle',
+                    'bundle_id'  => (int) $cartItem['bundle_id'],
+                    'product_id' => null,
+                    'qty'        => (int) $cartItem['quantity'],
+                    'image_url'  => isset($cartItem['image']) ? trim($cartItem['image']) : null,
+                ];
+            } else {
+                if (empty($cartItem['name']) || empty($cartItem['price']) || empty($cartItem['quantity'])) {
+                    http_response_code(400);
+                    echo json_encode(['error' => 'Each cart item must have name, price, and quantity']);
+                    return;
+                }
 
-            $items[] = [
-                'product_id'       => $cartItem['product_id'] ?? null,
-                'product_name'     => $cartItem['name'],
-                'weight'           => $cartItem['weight'] ?? '',
-                'size_label'       => isset($cartItem['size'])  ? trim($cartItem['size'])  : null,
-                'color_name'       => isset($cartItem['color']) ? trim($cartItem['color']) : null,
-                'image_url'        => isset($cartItem['image']) ? trim($cartItem['image']) : null,
-                'qty'              => (int) $cartItem['quantity'],
-                'price'            => (float) $cartItem['price'],
-                'original_price'   => isset($cartItem['originalPrice']) ? (float) $cartItem['originalPrice'] : null,
-                'discount_percent' => isset($cartItem['discountPercent']) ? (float) $cartItem['discountPercent'] : null,
-            ];
+                $items[] = [
+                    'item_type'        => 'product',
+                    'bundle_id'        => null,
+                    'product_id'       => $cartItem['product_id'] ?? null,
+                    'product_name'     => $cartItem['name'],
+                    'weight'           => $cartItem['weight'] ?? '',
+                    'size_label'       => isset($cartItem['size'])  ? trim($cartItem['size'])  : null,
+                    'color_name'       => isset($cartItem['color']) ? trim($cartItem['color']) : null,
+                    'image_url'        => isset($cartItem['image']) ? trim($cartItem['image']) : null,
+                    'qty'              => (int) $cartItem['quantity'],
+                    'price'            => (float) $cartItem['price'],
+                    'original_price'   => isset($cartItem['originalPrice']) ? (float) $cartItem['originalPrice'] : null,
+                    'discount_percent' => isset($cartItem['discountPercent']) ? (float) $cartItem['discountPercent'] : null,
+                ];
+            }
         }
 
         $orderData = [
-            'customer_name' => sanitizeInput($input['customer_name'], 200),
-            'phone'         => $input['phone'],
-            'address'       => sanitizeInput($input['address'], 500),
-            'city'          => sanitizeInput($input['city'], 100),
-            'pincode'       => $input['pincode'],
-            'notes'         => sanitizeInput($input['notes'] ?? '', 1000),
+            'customer_name'  => sanitizeInput($input['customer_name'], 200),
+            'phone'          => $input['phone'],
+            'address'        => sanitizeInput($input['address'], 500),
+            'city'           => sanitizeInput($input['city'], 100),
+            'pincode'        => $input['pincode'],
+            'notes'          => sanitizeInput($input['notes'] ?? '', 1000),
+            'payment_method' => !empty($input['payment_method']) ? trim((string) $input['payment_method']) : null,
         ];
 
         // Optional coupon fields (backend re-validates everything)
@@ -116,10 +135,14 @@ class OrderController {
                 'coupon_code'     => $result['coupon_code'],
                 'total'           => $result['total'],
             ]);
+        } catch (PDOException $pe) {
+            error_log('Checkout DB error: ' . $pe->getMessage());
+            http_response_code(500);
+            echo json_encode(['error' => 'Failed to place order. Please try again.']);
         } catch (Exception $e) {
             error_log('Checkout error: ' . $e->getMessage());
             http_response_code(400);
-            echo json_encode(['error' => 'Failed to place order. Please try again.']);
+            echo json_encode(['error' => $e->getMessage() ?: 'Failed to place order. Please try again.']);
         }
     }
 
@@ -184,7 +207,7 @@ class OrderController {
      */
     public static function adminShow(int $id): void {
         requireAuth();
-        $order = Order::getWithItems($id);
+        $order = Order::getWithItems($id, true);
 
         if (!$order) {
             http_response_code(404);
@@ -197,8 +220,7 @@ class OrderController {
 
     /**
      * PUT /api/admin/orders/{id}/status — Admin: update order status
-     * Restores stock if transitioning TO cancelled.
-     * Re-decrements stock if transitioning FROM cancelled to an active status.
+     * Restores remaining non-returned stock when cancelling, or re-deducts when un-cancelling.
      */
     public static function updateStatus(int $id): void {
         requireAuth();
@@ -213,55 +235,50 @@ class OrderController {
             return;
         }
 
-        // Fetch current order + items before mutating
-        $order = Order::getWithItems($id);
-        if (!$order) {
-            http_response_code(404);
-            echo json_encode(['error' => 'Order not found']);
+        try {
+            $adminId = isset($_SESSION['admin_id']) ? (int) $_SESSION['admin_id'] : null;
+            $res = Order::transitionStatusWithStock($id, $newStatus, $adminId);
+            if (empty($res['found'])) {
+                http_response_code(404);
+                echo json_encode(['error' => 'Order not found']);
+                return;
+            }
+            echo json_encode(['success' => true, 'message' => 'Status updated']);
+        } catch (Exception $e) {
+            http_response_code(400);
+            echo json_encode(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * POST /api/admin/orders/{id}/returns — Admin: record partial/full return & conditional restocking
+     */
+    public static function recordReturn(int $id): void {
+        requireAuth();
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Invalid JSON payload']);
             return;
         }
-        $oldStatus = $order['status'];
 
-        // Update status in DB
-        Order::updateStatus($id, $newStatus);
-
-        // ---------------------------------------------------------------------------
-        // Inventory sync: only act when transitioning between cancelled and active
-        // ---------------------------------------------------------------------------
-        $wasCancelled  = ($oldStatus  === 'cancelled');
-        $nowCancelled  = ($newStatus  === 'cancelled');
-
-        if (!$wasCancelled && $nowCancelled) {
-            // Order is being cancelled → restore (increment) stock
-            $items = $order['items'] ?? [];
-            foreach ($items as $item) {
-                $pid = isset($item['product_id']) ? (int)$item['product_id'] : null;
-                if (!$pid) continue;
-                if (!Inventory::hasInventory($pid)) continue;
-                Inventory::increment(
-                    $pid,
-                    $item['size_label'] ?? null,
-                    $item['color_name']  ?? null,
-                    (int)($item['qty']  ?? $item['quantity'] ?? 1)
-                );
-            }
-        } elseif ($wasCancelled && !$nowCancelled) {
-            // Order un-cancelled → re-decrement stock
-            $items = $order['items'] ?? [];
-            foreach ($items as $item) {
-                $pid = isset($item['product_id']) ? (int)$item['product_id'] : null;
-                if (!$pid) continue;
-                if (!Inventory::hasInventory($pid)) continue;
-                Inventory::decrement(
-                    $pid,
-                    $item['size_label'] ?? null,
-                    $item['color_name']  ?? null,
-                    (int)($item['qty']  ?? $item['quantity'] ?? 1)
-                );
-            }
+        try {
+            $adminId = isset($_SESSION['admin_id']) ? (int) $_SESSION['admin_id'] : null;
+            $res = Order::recordPartialReturn($id, $input, $adminId);
+            echo json_encode([
+                'success'           => true,
+                'already_processed' => $res['already_processed'],
+                'return_id'         => $res['return_id'],
+                'message'           => $res['already_processed'] ? 'Return was already recorded.' : 'Return recorded successfully.',
+            ]);
+        } catch (InvalidArgumentException $e) {
+            http_response_code(400);
+            echo json_encode(['error' => $e->getMessage()]);
+        } catch (\Throwable $e) {
+            error_log('Order return error: ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['error' => 'Failed to record return']);
         }
-
-        echo json_encode(['success' => true, 'message' => 'Status updated']);
     }
 
     /**
@@ -305,7 +322,7 @@ class OrderController {
         $method = trim($input['payment_method'] ?? '');
         $ref    = trim($input['payment_ref'] ?? '') ?: null;
 
-        $validMethods = ['cod', 'upi', 'gpay', 'phonepay', 'card', 'netbanking', 'other'];
+        $validMethods = ['cod', 'pay_later', 'upi_qr', 'razorpay', 'upi', 'gpay', 'phonepay', 'card', 'netbanking', 'other'];
         if (!in_array($method, $validMethods)) {
             http_response_code(400);
             echo json_encode(['error' => 'Invalid payment method']);

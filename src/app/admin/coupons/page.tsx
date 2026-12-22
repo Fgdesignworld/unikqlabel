@@ -6,7 +6,7 @@ import { useToast } from '@/hooks/use-toast'
 import {
   Plus, Edit2, Trash2, Search, ToggleLeft, ToggleRight,
   X, Check, Loader2, RefreshCw, Copy, Tag, Calendar,
-  ChevronDown, AlertTriangle, Ticket,
+  ChevronDown, AlertTriangle, Ticket, Filter,
 } from 'lucide-react'
 import {
   AlertDialog,
@@ -34,7 +34,7 @@ import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { AdminSelect } from '@/components/admin/AdminSelect'
 
-// â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Helpers ---
 
 function isExpired(expiresAt: string | null): boolean {
   if (!expiresAt) return false
@@ -42,11 +42,11 @@ function isExpired(expiresAt: string | null): boolean {
 }
 
 function formatDate(dt: string | null): string {
-  if (!dt) return 'â€”'
+  if (!dt) return '—'
   return new Date(dt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-// â”€â”€â”€ CouponForm (Sheet slide panel) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- CouponForm (Sheet slide panel) ---
 
 const EMPTY_FORM: CouponPayload = {
   code: '',
@@ -151,7 +151,7 @@ function CouponForm({
         <SheetHeader className="px-6 py-5 border-b border-slate-200 shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <SheetTitle className="text-slate-900 font-black text-">
+              <SheetTitle className="text-slate-900 font-bold text-base">
                 {isEditing ? 'Edit Coupon' : 'New Coupon'}
               </SheetTitle>
               <p className="text-gray-500 text-xs mt-0.5">
@@ -253,7 +253,7 @@ function CouponForm({
               />
             </div>
 
-            {/* Expiry Date â€” Calendar Picker */}
+            {/* Expiry Date - Calendar Picker */}
             <div>
               <label className={labelCls}>Expiry Date</label>
               <Popover open={calOpen} onOpenChange={setCalOpen}>
@@ -296,7 +296,7 @@ function CouponForm({
                     }}
                     disabled={{ before: new Date() }}
                     initialFocus
-                    className="text-white [&_.rdp-day_button]:text-gray-300 [&_.rdp-day_button:hover]:bg-amber-500/20 [&_.rdp-day_button.rdp-day_selected]:bg-amber-500 [&_.rdp-day_button.rdp-day_selected]:text-black [&_.rdp-nav_button]:text-gray-400 [&_.rdp-nav_button:hover]:bg-white/10 [&_.rdp-caption_label]:text-white [&_.rdp-head_cell]:text-gray-600"
+                    className="text-slate-900 [&_.rdp-day_button]:text-slate-700 [&_.rdp-day_button:hover]:bg-amber-500/20 [&_.rdp-day_button.rdp-day_selected]:bg-amber-500 [&_.rdp-day_button.rdp-day_selected]:text-black [&_.rdp-nav_button]:text-slate-500 [&_.rdp-nav_button:hover]:bg-slate-100 [&_.rdp-caption_label]:text-slate-900 [&_.rdp-head_cell]:text-slate-500"
                   />
                 </PopoverContent>
               </Popover>
@@ -346,7 +346,7 @@ function CouponForm({
   )
 }
 
-// â”€â”€â”€ Main Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// --- Main Page ---
 
 export default function AdminCouponsPage() {
   const { toast } = useToast()
@@ -425,24 +425,26 @@ export default function AdminCouponsPage() {
   const totalUsed  = coupons.reduce((s, c) => s + c.used_count, 0)
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Coupons</h1>
-          <p className="text-gray-500 text-sm mt-1">{coupons.length} coupon{coupons.length !== 1 ? 's' : ''} total</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Coupons</h1>
+          <p className="text-slate-500 text-[13px] mt-0.5">{coupons.length} coupon{coupons.length !== 1 ? 's' : ''} total</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={load}
             disabled={loading}
-            className="p-2.5 rounded-xl border border-slate-200 text-gray-400 hover:text-slate-900 hover:border-gray-600 transition-colors"
+            aria-label="Refresh coupons"
+            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 text-xs font-semibold transition-colors cursor-pointer"
           >
-            <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
+            <RefreshCw className={cn('w-3.5 h-3.5', loading && 'animate-spin')} />
+            <span className="hidden sm:inline">Refresh</span>
           </button>
           <button
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-sm font-black rounded-xl transition-all"
+            className="inline-flex items-center gap-2 px-4 h-9 bg-amber-500 hover:bg-amber-400 text-black text-[13px] font-semibold rounded-lg transition-all shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             New Coupon
@@ -451,274 +453,282 @@ export default function AdminCouponsPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
-          { label: 'Total Coupons', value: coupons.length, color: 'text-amber-400',  bg: 'bg-amber-500/10',  border: 'border-amber-500/20' },
-          { label: 'Active',        value: activeCnt,       color: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/20' },
-          { label: 'Expired',       value: expiredCnt,      color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/20' },
-          { label: 'Total Usages',  value: totalUsed,       color: 'text-blue-400',   bg: 'bg-blue-500/10',   border: 'border-blue-500/20' },
+          { label: 'Total Coupons', value: coupons.length, color: 'text-[#B8903E]',  bg: 'bg-amber-50',  border: 'border-slate-200/90' },
+          { label: 'Active',        value: activeCnt,       color: 'text-emerald-600',  bg: 'bg-emerald-50',  border: 'border-slate-200/90' },
+          { label: 'Expired',       value: expiredCnt,      color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-slate-200/90' },
+          { label: 'Total Usages',  value: totalUsed,       color: 'text-blue-600',   bg: 'bg-blue-50',   border: 'border-slate-200/90' },
         ].map(card => (
-          <div key={card.label} className={cn('bg-white border rounded-2xl p-4 md:p-5', card.border)}>
-            <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center mb-3', card.bg)}>
-              <Ticket className={cn('w-5 h-5', card.color)} />
+          <div key={card.label} className={cn('bg-white border rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]', card.border)}>
+            <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center mb-2.5', card.bg)}>
+              <Ticket className={cn('w-4 h-4', card.color)} />
             </div>
-            <p className={cn('text-2xl font-black', card.color)}>{card.value}</p>
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mt-0.5">{card.label}</p>
+            <p className={cn('text-xl font-bold tabular-nums', card.color)}>{card.value}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-0.5">{card.label}</p>
           </div>
         ))}
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-3 w-4 h-4 text-gray-600" />
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by coupon code..."
-            className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm placeholder-slate-400 outline-none focus:border-amber-500/50 transition-colors"
-          />
-        </div>
-        <div className="flex gap-1.5">
-          {(['all', 'active', 'inactive', 'expired'] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={cn(
-                'px-3 py-2.5 rounded-xl text-xs font-bold capitalize transition-all',
-                filterStatus === f
-                  ? 'bg-amber-500 text-black'
-                  : 'bg-white border border-slate-200 text-gray-400 hover:text-slate-900 hover:border-gray-600'
-              )}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Table */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="animate-spin w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl flex flex-col items-center justify-center py-20 gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 flex items-center justify-center">
-            <Ticket className="w-8 h-8 text-amber-500/40" />
+      {/* Coupons Container */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+        {/* Toolbar */}
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 justify-between bg-[#F8FAFC]">
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search by coupon code..."
+              className="w-full h-9 pl-10 pr-4 rounded-lg bg-white border border-slate-200 text-slate-800 text-[13px] font-medium placeholder:text-slate-400 outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10 transition-all"
+            />
           </div>
-          <div className="text-center">
-            <p className="text-slate-800 font-bold">No coupons found</p>
-            <p className="text-gray-600 text-sm mt-1">
-              {search || filterStatus !== 'all' ? 'Try adjusting your filters' : 'Create your first coupon to get started'}
-            </p>
+          <div className="flex items-center gap-1 bg-white p-1 border border-slate-200 rounded-lg self-start sm:self-auto overflow-x-auto max-w-full">
+            <div className="pl-2 pr-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <Filter className="w-3 h-3" /> Status:
+            </div>
+            {(['all', 'active', 'inactive', 'expired'] as const).map(f => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-all cursor-pointer whitespace-nowrap',
+                  filterStatus === f
+                    ? 'bg-amber-500 text-black shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                )}
+              >
+                {f}
+              </button>
+            ))}
           </div>
-          {!search && filterStatus === 'all' && (
-            <button onClick={openCreate} className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-sm font-black rounded-xl transition-all">
-              <Plus className="w-4 h-4" />
-              Create Coupon
-            </button>
-          )}
         </div>
-      ) : (
-        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-          {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-slate-200">
-                  {['Code', 'Type / Value', 'Usage', 'Min Order', 'Expiry', 'Status', 'Actions'].map(h => (
-                    <th key={h} className="text-left px-5 py-3.5 text-[10px] font-black uppercase tracking-widest text-gray-600">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/60">
-                {filtered.map(coupon => {
-                  const expired = isExpired(coupon.expires_at)
-                  const statusLabel = expired ? 'Expired' : coupon.is_active ? 'Active' : 'Inactive'
-                  const statusColor = expired
-                    ? 'text-orange-400 bg-orange-500/10 border-orange-500/20'
-                    : coupon.is_active
-                    ? 'text-green-400 bg-green-500/10 border-green-500/20'
-                    : 'text-gray-500 bg-gray-500/10 border-slate-300'
 
-                  return (
-                    <tr key={coupon.id} className="group hover:bg-white/[0.015] transition-colors">
-                      {/* Code */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-amber-400 text-sm">{coupon.code}</span>
-                          <button
-                            onClick={() => handleCopyCode(coupon.code)}
-                            title="Copy code"
-                            className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-gray-600 hover:text-amber-400"
-                          >
-                            <Copy className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </td>
+        {/* Table / States */}
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="animate-spin w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 px-4 gap-3.5 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/70 flex items-center justify-center">
+              <Ticket className="w-7 h-7 text-[#B8903E]" />
+            </div>
+            <div>
+              <p className="text-slate-800 font-semibold text-base">No coupons found</p>
+              <p className="text-slate-500 text-xs mt-1">
+                {search || filterStatus !== 'all' ? 'Try adjusting your filters' : 'Create your first coupon to get started'}
+              </p>
+            </div>
+            {!search && filterStatus === 'all' && (
+              <button onClick={openCreate} className="inline-flex items-center gap-2 px-4 h-9 bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold rounded-lg transition-all cursor-pointer">
+                <Plus className="w-4 h-4" />
+                Create Coupon
+              </button>
+            )}
+          </div>
+        ) : (
+          <div>
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-[#F8FAFC]/60">
+                    {['Code', 'Type / Value', 'Usage', 'Min Order', 'Expiry', 'Status', 'Actions'].map(h => (
+                      <th key={h} className="text-left px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/70">
+                  {filtered.map(coupon => {
+                    const expired = isExpired(coupon.expires_at)
+                    const statusLabel = expired ? 'Expired' : coupon.is_active ? 'Active' : 'Inactive'
+                    const statusColor = expired
+                      ? 'text-orange-700 bg-orange-50 border-orange-200'
+                      : coupon.is_active
+                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                      : 'text-slate-600 bg-slate-100 border-slate-200'
 
-                      {/* Type / Value */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-1.5">
-                          <span className={cn(
-                            'text-[10px] font-black px-2 py-0.5 rounded-full border',
-                            coupon.type === 'percentage'
-                              ? 'text-blue-400 bg-blue-500/10 border-blue-500/20'
-                              : 'text-purple-400 bg-purple-500/10 border-purple-500/20'
-                          )}>
-                            {coupon.type === 'percentage' ? '%' : '₹'}
+                    return (
+                      <tr key={coupon.id} className="group hover:bg-slate-50/70 transition-colors">
+                        {/* Code */}
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-[#B8903E] text-sm">{coupon.code}</span>
+                            <button
+                              onClick={() => handleCopyCode(coupon.code)}
+                              title="Copy code"
+                              className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-slate-400 hover:text-[#B8903E]"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Type / Value */}
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className={cn(
+                              'text-[10px] font-semibold px-2 py-0.5 rounded-md border',
+                              coupon.type === 'percentage'
+                                ? 'text-blue-700 bg-blue-50 border-blue-200'
+                                : 'text-purple-700 bg-purple-50 border-purple-200'
+                            )}>
+                              {coupon.type === 'percentage' ? '%' : '₹'}
+                            </span>
+                            <span className="text-slate-900 font-semibold text-sm tabular-nums">
+                              {coupon.type === 'percentage' ? `${coupon.value}%` : `₹${coupon.value}`}
+                            </span>
+                            {coupon.max_discount && coupon.type === 'percentage' && (
+                              <span className="text-xs text-slate-400">max ₹{coupon.max_discount}</span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Usage */}
+                        <td className="px-4 py-3.5">
+                          <div>
+                            <span className="text-sm text-slate-900 font-semibold tabular-nums">{coupon.used_count}</span>
+                            <span className="text-slate-400 text-sm tabular-nums">{coupon.usage_limit ? ` / ${coupon.usage_limit}` : ' / ∞'}</span>
+                            {coupon.usage_limit && (
+                              <div className="mt-1.5 h-1.5 w-20 rounded-full bg-slate-200 overflow-hidden">
+                                <div
+                                  className="h-full bg-amber-500 rounded-full transition-all"
+                                  style={{ width: `${Math.min(100, (coupon.used_count / coupon.usage_limit) * 100)}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Min Order */}
+                        <td className="px-4 py-3.5 text-sm text-slate-600 tabular-nums">
+                          {coupon.min_order_amount ? `₹${coupon.min_order_amount}` : '—'}
+                        </td>
+
+                        {/* Expiry */}
+                        <td className="px-4 py-3.5">
+                          <div className={cn('flex items-center gap-1.5 text-sm', expired ? 'text-orange-600' : 'text-slate-600')}>
+                            {coupon.expires_at && <Calendar className="w-3.5 h-3.5" />}
+                            {formatDate(coupon.expires_at)}
+                          </div>
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-4 py-3.5">
+                          <span className={cn('px-2.5 py-0.5 rounded-full text-[11px] font-semibold border', statusColor)}>
+                            {statusLabel}
                           </span>
-                          <span className="text-slate-800 font-bold text-sm">
-                            {coupon.type === 'percentage' ? `${coupon.value}%` : `₹${coupon.value}`}
-                          </span>
-                          {coupon.max_discount && coupon.type === 'percentage' && (
-                            <span className="text-xs text-gray-600">max ₹{coupon.max_discount}</span>
-                          )}
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Usage */}
-                      <td className="px-5 py-4">
-                        <div>
-                          <span className="text-sm text-slate-800 font-bold">{coupon.used_count}</span>
-                          <span className="text-gray-600 text-sm">{coupon.usage_limit ? ` / ${coupon.usage_limit}` : ' / ∞'}</span>
-                          {coupon.usage_limit && (
-                            <div className="mt-1.5 h-1 w-20 rounded-full bg-gray-800 overflow-hidden">
-                              <div
-                                className="h-full bg-amber-500 rounded-full transition-all"
-                                style={{ width: `${Math.min(100, (coupon.used_count / coupon.usage_limit) * 100)}%` }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </td>
+                        {/* Actions */}
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleToggle(coupon.id)}
+                              disabled={toggling === coupon.id}
+                              title={coupon.is_active ? 'Deactivate' : 'Activate'}
+                              className="p-2 rounded-lg hover:bg-amber-50 transition-colors text-slate-500 hover:text-[#B8903E] cursor-pointer"
+                            >
+                              {toggling === coupon.id
+                                ? <Loader2 className="w-4 h-4 animate-spin" />
+                                : coupon.is_active
+                                ? <ToggleRight className="w-4 h-4 text-amber-500" />
+                                : <ToggleLeft className="w-4 h-4" />
+                              }
+                            </button>
+                            <button
+                              onClick={() => openEdit(coupon)}
+                              title="Edit coupon"
+                              className="p-2 rounded-lg hover:bg-slate-100 transition-colors text-slate-500 hover:text-slate-900 cursor-pointer"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteId(coupon.id)}
+                              title="Delete coupon"
+                              className="p-2 rounded-lg hover:bg-red-50 transition-colors text-slate-500 hover:text-red-600 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
 
-                      {/* Min Order */}
-                      <td className="px-5 py-4 text-sm text-gray-500">
-                        {coupon.min_order_amount ? `₹${coupon.min_order_amount}` : '—'}
-                      </td>
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-slate-200">
+              {filtered.map(coupon => {
+                const expired = isExpired(coupon.expires_at)
+                const statusLabel = expired ? 'Expired' : coupon.is_active ? 'Active' : 'Inactive'
+                const statusColor = expired
+                  ? 'text-orange-700 bg-orange-50 border-orange-200'
+                  : coupon.is_active
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                  : 'text-slate-600 bg-slate-100 border-slate-200'
 
-                      {/* Expiry */}
-                      <td className="px-5 py-4">
-                        <div className={cn('flex items-center gap-1.5 text-sm', expired ? 'text-orange-400' : 'text-gray-500')}>
-                          {coupon.expires_at && <Calendar className="w-3.5 h-3.5" />}
-                          {formatDate(coupon.expires_at)}
-                        </div>
-                      </td>
+                return (
+                  <div key={coupon.id} className="p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-[#B8903E]">{coupon.code}</span>
+                        <button onClick={() => handleCopyCode(coupon.code)} className="text-slate-400 hover:text-[#B8903E] transition-colors">
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-semibold border', statusColor)}>
+                        {statusLabel}
+                      </span>
+                    </div>
 
-                      {/* Status */}
-                      <td className="px-5 py-4">
-                        <span className={cn('px-2.5 py-1 rounded-full text-[10px] font-black border', statusColor)}>
-                          {statusLabel}
-                        </span>
-                      </td>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-slate-500 text-xs block mb-0.5">Discount</span>
+                        <p className="text-slate-900 font-semibold tabular-nums">
+                          {coupon.type === 'percentage' ? `${coupon.value}%` : `₹${coupon.value}`}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 text-xs block mb-0.5">Usage</span>
+                        <p className="text-slate-900 font-semibold tabular-nums">{coupon.used_count}{coupon.usage_limit ? ` / ${coupon.usage_limit}` : ' / ∞'}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 text-xs block mb-0.5">Min Order</span>
+                        <p className="text-slate-900 font-semibold tabular-nums">{coupon.min_order_amount ? `₹${coupon.min_order_amount}` : '—'}</p>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 text-xs block mb-0.5">Expires</span>
+                        <p className={cn('font-semibold', expired ? 'text-orange-600' : 'text-slate-900')}>{formatDate(coupon.expires_at)}</p>
+                      </div>
+                    </div>
 
-                      {/* Actions */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => handleToggle(coupon.id)}
-                            disabled={toggling === coupon.id}
-                            title={coupon.is_active ? 'Deactivate' : 'Activate'}
-                            className="p-2 rounded-xl hover:bg-slate-50 transition-colors text-gray-600 hover:text-amber-400"
-                          >
-                            {toggling === coupon.id
-                              ? <Loader2 className="w-4 h-4 animate-spin" />
-                              : coupon.is_active
-                              ? <ToggleRight className="w-4 h-4 text-amber-500" />
-                              : <ToggleLeft className="w-4 h-4" />
-                            }
-                          </button>
-                          <button
-                            onClick={() => openEdit(coupon)}
-                            className="p-2 rounded-xl hover:bg-slate-50 transition-colors text-gray-600 hover:text-white"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setDeleteId(coupon.id)}
-                            className="p-2 rounded-xl hover:bg-red-500/10 transition-colors text-gray-600 hover:text-red-400"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile cards */}
-          <div className="md:hidden divide-y divide-slate-200">
-            {filtered.map(coupon => {
-              const expired = isExpired(coupon.expires_at)
-              const statusLabel = expired ? 'Expired' : coupon.is_active ? 'Active' : 'Inactive'
-              const statusColor = expired
-                ? 'text-orange-400 bg-orange-500/10 border-orange-500/20'
-                : coupon.is_active
-                ? 'text-green-400 bg-green-500/10 border-green-500/20'
-                : 'text-gray-500 bg-gray-500/10 border-slate-300'
-
-              return (
-                <div key={coupon.id} className="p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-amber-400">{coupon.code}</span>
-                      <button onClick={() => handleCopyCode(coupon.code)} className="text-gray-600 hover:text-amber-400 transition-colors">
-                        <Copy className="w-3.5 h-3.5" />
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <button onClick={() => handleToggle(coupon.id)} disabled={toggling === coupon.id}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:text-[#B8903E] hover:border-amber-300 transition-colors">
+                        {toggling === coupon.id ? <Loader2 className="w-3 h-3 animate-spin" /> : coupon.is_active ? <ToggleRight className="w-3.5 h-3.5 text-amber-500" /> : <ToggleLeft className="w-3.5 h-3.5" />}
+                        {coupon.is_active ? 'Deactivate' : 'Activate'}
+                      </button>
+                      <button onClick={() => openEdit(coupon)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-colors">
+                        <Edit2 className="w-3 h-3" />
+                        Edit
+                      </button>
+                      <button onClick={() => setDeleteId(coupon.id)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50 transition-colors ml-auto">
+                        <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
-                    <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-black border', statusColor)}>
-                      {statusLabel}
-                    </span>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <span className="text-gray-600 text-xs block mb-0.5">Discount</span>
-                      <p className="text-slate-800 font-bold">
-                        {coupon.type === 'percentage' ? `${coupon.value}%` : `₹${coupon.value}`}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-gray-600 text-xs block mb-0.5">Usage</span>
-                      <p className="text-slate-800 font-bold">{coupon.used_count}{coupon.usage_limit ? ` / ${coupon.usage_limit}` : ' / ∞'}</p>
-                    </div>
-                    <div>
-                      <span className="text-gray-600 text-xs block mb-0.5">Min Order</span>
-                      <p className="text-slate-800 font-bold">{coupon.min_order_amount ? `₹${coupon.min_order_amount}` : '—'}</p>
-                    </div>
-                    <div>
-                      <span className="text-gray-600 text-xs block mb-0.5">Expires</span>
-                      <p className={cn('font-bold', expired ? 'text-orange-400' : 'text-slate-800')}>{formatDate(coupon.expires_at)}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1 border-t border-slate-200">
-                    <button onClick={() => handleToggle(coupon.id)} disabled={toggling === coupon.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-gray-500 hover:text-amber-400 hover:border-amber-500/30 transition-colors">
-                      {toggling === coupon.id ? <Loader2 className="w-3 h-3 animate-spin" /> : coupon.is_active ? <ToggleRight className="w-3.5 h-3.5 text-amber-500" /> : <ToggleLeft className="w-3.5 h-3.5" />}
-                      {coupon.is_active ? 'Deactivate' : 'Activate'}
-                    </button>
-                    <button onClick={() => openEdit(coupon)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-gray-500 hover:text-slate-900 hover:border-gray-600 transition-colors">
-                      <Edit2 className="w-3 h-3" />
-                      Edit
-                    </button>
-                    <button onClick={() => setDeleteId(coupon.id)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-red-900/30 text-red-500/80 hover:bg-red-500/10 hover:border-red-500/40 transition-colors ml-auto">
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Slide-over Sheet for create/edit */}
       <CouponForm

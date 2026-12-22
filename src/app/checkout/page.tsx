@@ -38,12 +38,14 @@ import { Footer } from "@/components/footer"
 import { cn } from '@/lib/utils'
 import { useCart } from "@/context/cart-context"
 import { useSettings } from "@/context/settings-context"
+import { useSeo } from "@/hooks/use-seo"
 import { useDelivery } from "@/hooks/use-delivery"
 import { InvoiceTemplate } from "@/components/invoice/InvoiceTemplate"
 import { generateInvoice } from "@/components/invoice/generateInvoice"
 import { orderService } from "@/services/orderService"
 
 export default function CheckoutPage() {
+  useSeo({ pageType: "page", pageSlug: "checkout", fallbackTitle: "Checkout — Deepthi Living & Wellness" })
   const navigate = useNavigate()
   const { settings } = useSettings()
   const { rule: deliveryRule, calculate: calcDelivery } = useDelivery()
@@ -172,6 +174,26 @@ export default function CheckoutPage() {
     }
   }
 
+  const buildInvoiceItems = (list: typeof items) =>
+    list.map(item => ({
+      name: item.name,
+      weight: item.weight,
+      size: item.size,
+      color: item.color,
+      quantity: item.quantity,
+      price: item.price,
+      originalPrice: item.originalPrice,
+      discountPercent: item.discountPercent,
+      image: item.image,
+      isBundle: item.itemType === 'bundle',
+      bundleComponents: item.bundleComponents?.map(c => ({
+        productName: c.productName,
+        variantLabel: c.variantLabel,
+        qtyPerBundle: c.qtyPerBundle,
+        totalQty: c.qtyPerBundle * item.quantity,
+      })),
+    }))
+
   const handlePlaceOrder = async () => {
     setIsSubmitting(true)
     setOrderError(null)
@@ -186,10 +208,13 @@ export default function CheckoutPage() {
         city: customerDetails.city,
         pincode: customerDetails.pincode,
         notes: customerDetails.notes || '',
+        payment_method: paymentMethod,
         delivery: deliveryCharge,
         coupon_code: appliedCoupon?.code ?? null,
         discount_amount: couponDiscount,
         cart_items: items.map(item => ({
+          item_type: item.itemType ?? 'product',
+          bundle_id: item.bundleId ?? null,
           product_id: item.productId ?? null,
           name: item.name,
           weight: item.weight,
@@ -227,17 +252,7 @@ export default function CheckoutPage() {
         : deliveryCharge
       
       const invoiceProps = {
-        items: items.map(item => ({
-          name: item.name,
-          weight: item.weight,
-          size: item.size,
-          color: item.color,
-          quantity: item.quantity,
-          price: item.price,
-          originalPrice: item.originalPrice,
-          discountPercent: item.discountPercent,
-          image: item.image,
-        })),
+        items: buildInvoiceItems(items),
         customerDetails: { ...customerDetails },
         subtotal: totalPrice,
         delivery: deliveryLabel,
@@ -277,7 +292,10 @@ export default function CheckoutPage() {
         const discountStr = item.discountPercent ? ` (${item.discountPercent}% off, save ${currency}${savedAmount})` : ''
         const variantStr = [item.size, item.color].filter(Boolean).join(' / ')
         const variantDisplay = variantStr ? ` [${variantStr}]` : ''
-        return ` • ${item.name}${variantDisplay} x ${item.quantity} = ${currency}${item.price * item.quantity}${discountStr}`
+        const bundleDetail = item.itemType === 'bundle' && item.bundleComponents?.length
+          ? `\n   Includes: ${item.bundleComponents.map(c => `${c.productName}${c.variantLabel ? ` (${c.variantLabel})` : ''} x${c.qtyPerBundle * item.quantity}`).join(', ')}`
+          : ''
+        return ` • ${item.name}${variantDisplay} x ${item.quantity} = ${currency}${item.price * item.quantity}${discountStr}${bundleDetail}`
       })
       .join("\n")
 
@@ -364,6 +382,8 @@ Delivery: ${deliveryCharge === 0 ? "FREE" : `${currency}${deliveryCharge}`}
         coupon_code:   appliedCoupon?.code ?? null,
         discount_amount: couponDiscount,
         cart_items: items.map(item => ({
+          item_type:      item.itemType ?? 'product',
+          bundle_id:      item.bundleId ?? null,
           product_id:     item.productId ?? null,
           name:           item.name,
           weight:         item.weight,
@@ -438,12 +458,7 @@ Delivery: ${deliveryCharge === 0 ? "FREE" : `${currency}${deliveryCharge}`}
             ? `Free (Order above ${currency}${deliveryRule.free_delivery_above})`
             : deliveryCharge
           const invoiceProps = {
-            items: items.map(item => ({
-              name: item.name, weight: item.weight, size: item.size,
-              color: item.color, quantity: item.quantity, price: item.price,
-              originalPrice: item.originalPrice, discountPercent: item.discountPercent,
-              image: item.image,
-            })),
+            items: buildInvoiceItems(items),
             customerDetails: { ...customerDetails },
             subtotal: totalPrice,
             delivery: deliveryLabel,
@@ -546,7 +561,20 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
     setCouponSuccess(null)
     setCouponLoading(true)
     try {
-      const res = await api.post('/coupons/validate', { code, cart_total: totalPrice })
+      const res = await api.post('/coupons/validate', {
+        code,
+        cart_total: totalPrice,
+        items: items.map(item => ({
+          item_type: item.itemType ?? 'product',
+          bundle_id: item.bundleId ?? null,
+          product_id: item.productId ?? null,
+          name: item.name,
+          size: item.size ?? null,
+          color: item.color ?? null,
+          price: item.price,
+          quantity: item.quantity,
+        })),
+      })
       const data = res.data?.data
       setAppliedCoupon({ code, discount: data.discount_amount })
       setCouponSuccess(`Coupon applied! You save ${settings?.currency_symbol || '₹'}${data.discount_amount}`)
@@ -683,10 +711,25 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
               >
                 <CheckCircle2 className="w-10 h-10 text-green-500" />
               </motion.div>
-              <h1 className="font-serif text-3xl font-normal mb-3 text-[#1F4D3A] dark:text-[#FDFBF7]">
+              <h1 className="font-serif text-3xl font-normal mb-2.5 text-[#1F4D3A] dark:text-[#FDFBF7]">
                 Order Placed Successfully!
               </h1>
-              <p className="font-body text-sm max-w-md mx-auto mb-6 text-neutral-600 dark:text-white/60">
+
+              {invoiceNumber && (
+                <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#C8A96B]/15 border border-[#C8A96B]/30 text-xs font-semibold text-[#1F4D3A] dark:text-[#C8A96B] mb-4">
+                  <span className="font-mono font-bold tracking-wide">Invoice #{invoiceNumber}</span>
+                  {confirmedOrder?.total != null && (
+                    <>
+                      <span className="opacity-40">&bull;</span>
+                      <span className="font-bold">
+                        {settings?.currency_symbol || '₹'}{Number(confirmedOrder.total).toLocaleString('en-IN')}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              <p className="font-body text-sm max-w-md mx-auto mb-6 text-neutral-600 dark:text-white/70 leading-relaxed">
                 {confirmedOrder?.paymentMethod === 'upi_qr'
                   ? 'Your order has been placed! Please send your UPI payment screenshot on WhatsApp to confirm your order.'
                   : confirmedOrder?.paymentMethod === 'pay_later'
@@ -696,39 +739,41 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                       : 'Our team will contact you soon for order and delivery confirmations.'
                 }
               </p>
-              <div className="flex items-center justify-center gap-2 font-body text-sm max-w-md mx-auto mb-10 text-[#1F4D3A]/70 dark:text-[#FDFBF7]/80 bg-[#1F4D3A]/5 dark:bg-[#C8A96B]/5 py-3.5 px-4 rounded-lg border border-[#1F4D3A]/10 dark:border-[#C8A96B]/15">
+              <div className="flex flex-wrap items-center justify-center gap-2 font-body text-xs sm:text-sm max-w-md mx-auto mb-8 text-[#1F4D3A]/80 dark:text-[#FDFBF7]/85 bg-[#1F4D3A]/5 dark:bg-[#C8A96B]/5 py-3.5 px-4 rounded-xl border border-[#1F4D3A]/10 dark:border-[#C8A96B]/15">
                 <span className="font-medium">For details or support, WhatsApp:</span>
                 <a 
                   href={`https://wa.me/${(settings?.whatsapp || settings?.phone || '919601874404').replace(/[^0-9]/g, '')}`} 
                   target="_blank" 
                   rel="noopener noreferrer" 
-                  className="font-bold hover:text-green-500 transition-colors flex items-center gap-1 text-[#1F4D3A] dark:text-[#C8A96B]"
+                  className="font-bold hover:text-green-600 transition-colors inline-flex items-center gap-1.5 text-[#1F4D3A] dark:text-[#C8A96B] whitespace-nowrap"
                 >
                   <WhatsAppIcon className="w-4 h-4" />
                   {settings?.whatsapp || settings?.phone || '+91 96018 74404'}
                 </a>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-sm mx-auto">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 max-w-md mx-auto">
                 <button
+                  type="button"
                   onClick={() => {
                     if (confirmedOrder) {
                       generateInvoice("invoice-template-pdf", invoiceNumber, true, {
                         ...confirmedOrder,
+                        items: buildInvoiceItems(confirmedOrder.items),
                         date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
                       })
                     }
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] rounded-xl transition-all hover:bg-white/50 dark:hover:bg-white/5 border border-[#1F4D3A]/20 dark:border-white/20 text-[#1F4D3A] dark:text-[#FDFBF7] bg-transparent cursor-pointer hover:scale-[1.02] active:scale-[0.98] duration-300 shadow-sm"
+                  className="sm:flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.16em] whitespace-nowrap rounded-xl transition-all hover:bg-[#1F4D3A]/5 dark:hover:bg-white/5 border border-[#1F4D3A]/20 dark:border-white/20 text-[#1F4D3A] dark:text-[#FDFBF7] bg-white/80 dark:bg-transparent cursor-pointer hover:scale-[1.02] active:scale-[0.98] duration-300 shadow-sm"
                 >
-                  <FileText className="w-4 h-4" />
-                  Download Invoice
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span>Download Invoice</span>
                 </button>
                 <Link
                   to="/products"
-                  className="w-full flex items-center justify-center gap-2 px-5 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] !text-white bg-gradient-to-r from-[#1F4D3A] to-[#163829] hover:from-[#163829] hover:to-[#0f261c] dark:from-[#C8A96B] dark:to-[#E2C98A] dark:hover:from-[#E2C98A] dark:hover:to-[#f3e1a6] dark:!text-[#1A1A1A] rounded-xl shadow-[0_4px_20px_rgba(31,77,58,0.2)] dark:shadow-[0_4px_20px_rgba(200,169,107,0.3)] transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] duration-300"
+                  className="sm:flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 text-[11px] font-bold uppercase tracking-[0.16em] whitespace-nowrap !text-white bg-gradient-to-r from-[#1F4D3A] to-[#163829] hover:from-[#163829] hover:to-[#0f261c] dark:from-[#C8A96B] dark:to-[#E2C98A] dark:hover:from-[#E2C98A] dark:hover:to-[#f3e1a6] dark:!text-[#1A1A1A] rounded-xl shadow-[0_4px_20px_rgba(31,77,58,0.2)] dark:shadow-[0_4px_20px_rgba(200,169,107,0.3)] transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98] duration-300"
                 >
-                  Continue Shopping
+                  <span>Continue Shopping</span>
                 </Link>
               </div>
             </motion.div>
@@ -915,6 +960,11 @@ Delivery: ${deliveryCharge === 0 ? 'FREE' : `${currency}${deliveryCharge}`}
                             </div>
                             <div className="flex-1 min-w-0 pr-2">
                               <h3 className="font-bold text-sm text-[#1F4D3A] dark:text-[#FDFBF7] truncate mb-0.5 leading-tight">{item.name}</h3>
+                              {item.itemType === 'bundle' && item.bundleComponents && item.bundleComponents.length > 0 && (
+                                <p className="text-[11px] text-neutral-500 dark:text-white/50 mb-1.5 leading-snug">
+                                  Includes: {item.bundleComponents.map(c => `${c.productName}${c.variantLabel ? ` (${c.variantLabel})` : ''} ×${c.qtyPerBundle * item.quantity}`).join(', ')}
+                                </p>
+                              )}
                               {(item.size || item.color) && (
                                 <div className="flex flex-wrap gap-1 mb-1.5">
                                   {item.size && (

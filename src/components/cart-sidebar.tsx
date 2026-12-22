@@ -133,8 +133,21 @@ export function CartSidebar() {
                               </button>
                             </div>
                             <p className="text-[#1F4D3A]/50 dark:text-[#FDFBF7]/50 text-[10px] uppercase font-bold tracking-[0.2em] leading-none mb-2">
-                              {[item.size, item.color].filter(Boolean).join(' / ')}
+                              {item.itemType === 'bundle'
+                                ? `Combo Pack · ${item.bundleComponents?.length || 0} items`
+                                : [item.size, item.color].filter(Boolean).join(' / ')}
                             </p>
+                            {item.itemType === 'bundle' && item.bundleComponents && item.bundleComponents.length > 0 && (
+                              <ul className="mb-2 space-y-0.5 text-[11px] text-[#1F4D3A]/70 dark:text-[#FDFBF7]/60">
+                                {item.bundleComponents.map((comp, ci) => (
+                                  <li key={ci} className="truncate">
+                                    &bull; {comp.productName}
+                                    {comp.variantLabel ? ` (${comp.variantLabel})` : ''}
+                                    {comp.qtyPerBundle > 1 ? ` × ${comp.qtyPerBundle}` : ''}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
                             <div className="flex items-baseline gap-2">
                               <p className="text-[#C8A96B] text-base font-bold">{settings?.currency_symbol || '₹'}{(item.price * item.quantity).toLocaleString('en-IN')}</p>
                               {item.originalPrice && (

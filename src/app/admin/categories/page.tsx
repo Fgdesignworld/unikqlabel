@@ -130,7 +130,7 @@ function CategoryForm({
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-200">
           <div>
-            <h2 className="text-slate-900 font-black text- sm:text-lg">
+            <h2 className="text-slate-900 font-bold text-base sm:text-lg">
               {isEditing ? 'Edit Category' : isSubcategory ? 'New Subcategory' : 'New Category'}
             </h2>
             <p className="text-gray-500 text-xs mt-0.5">
@@ -574,31 +574,31 @@ export default function AdminCategoriesPage() {
   const subCount = categories.filter(c => !!c.parent_id).length
 
   return (
-    <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16">
 
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900">Categories</h1>
-          <p className="text-gray-500 text-xs sm:text-sm mt-0.5">Manage main categories &amp; subcategories</p>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Categories</h1>
+          <p className="text-slate-500 text-[13px] mt-0.5">Manage main categories &amp; subcategories</p>
         </div>
         <button onClick={() => openCreate(null)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-xs sm:text-sm font-black rounded-xl transition-colors">
+          className="inline-flex items-center justify-center gap-2 px-4 h-10 bg-amber-500 hover:bg-amber-400 text-black text-[13px] font-semibold rounded-xl transition-colors cursor-pointer">
           <Plus className="w-4 h-4" /> New Category
         </button>
       </div>
 
       {/* ── Stats ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         {[
-          { label: 'Total',         value: categories.length,                                    color: 'text-white' },
-          { label: 'Main',          value: mainCategories.length,                                color: 'text-amber-400' },
-          { label: 'Subcategories', value: subCount,                                             color: 'text-purple-400' },
-          { label: 'Active',        value: categories.filter(c => c.status === 'active').length, color: 'text-green-400' },
+          { label: 'Total',         value: categories.length,                                    color: 'text-slate-900' },
+          { label: 'Main',          value: mainCategories.length,                                color: 'text-[#B8903E]' },
+          { label: 'Subcategories', value: subCount,                                             color: 'text-purple-600' },
+          { label: 'Active',        value: categories.filter(c => c.status === 'active').length, color: 'text-emerald-600' },
         ].map(s => (
-          <div key={s.label} className="bg-[#F8F9FD] border border-slate-200 rounded-2xl p-3 sm:p-4">
-            <p className="text-gray-500 text-xs font-bold uppercase tracking-wider">{s.label}</p>
-            <p className={cn('text-xl sm:text-2xl font-black mt-1', s.color)}>{s.value}</p>
+          <div key={s.label} className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+            <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider">{s.label}</p>
+            <p className={cn('text-xl font-bold mt-1 tabular-nums', s.color)}>{s.value}</p>
           </div>
         ))}
       </div>

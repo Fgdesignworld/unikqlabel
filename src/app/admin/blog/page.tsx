@@ -142,15 +142,15 @@ export default function AdminBlogPage() {
   }), [posts])
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-6xl mx-auto space-y-5 pb-16">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
             <BookOpen className="w-6 h-6 text-amber-500" />
-            Blog <span className="text-amber-500">Manager</span>
+            Blog <span className="text-[#B8903E]">Manager</span>
           </h1>
-          <p className="text-gray-500 text-sm mt-0.5">Create and manage blog posts</p>
+          <p className="text-slate-500 text-[13px] mt-0.5">Create and manage blog posts</p>
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
@@ -182,7 +182,7 @@ export default function AdminBlogPage() {
               <s.icon className={cn('w-4 h-4', s.color)} />
             </div>
             <div>
-              <p className="text-xl font-black text-slate-900">{s.value}</p>
+              <p className="text-xl font-bold text-slate-900 tabular-nums">{s.value}</p>
               <p className="text-[11px] text-gray-500 font-medium">{s.label}</p>
             </div>
           </div>

@@ -51,8 +51,8 @@ const emptySlide = (): HeroSlide => ({
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
     return (
         <div>
-            <label className="text-gray-400 text-xs font-bold uppercase tracking-wider block mb-1.5">
-                {label} {required && <span className="text-red-400">*</span>}
+            <label className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider block mb-1.5">
+                {label} {required && <span className="text-red-600">*</span>}
             </label>
             {children}
         </div>
@@ -64,7 +64,7 @@ function FormInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
         <input
             {...props}
             className={cn(
-                "w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:border-amber-500/50 transition-all",
+                "w-full h-9 bg-white border border-slate-200 rounded-lg px-3 text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10 transition-all",
                 props.className
             )}
         />
@@ -76,7 +76,7 @@ function FormTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) 
         <textarea
             {...props}
             className={cn(
-                "w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:border-amber-500/50 transition-all min-h-[90px] resize-y",
+                "w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-800 text-sm placeholder-slate-400 focus:outline-none focus:border-amber-500/60 focus:ring-2 focus:ring-amber-500/10 transition-all min-h-[78px] resize-y",
                 props.className
             )}
         />
@@ -145,180 +145,213 @@ function SlideForm({ slide, onSave, onClose }: {
         src ? (src.startsWith('/') && !src.startsWith('/api') ? `/api${src}` : src) : null
 
     return (
-        <div className="fixed inset-0 z-50 flex">
-            <div className="flex-1 bg-slate-800/40 backdrop-blur-sm" onClick={onClose} />
-            <div className="w-full max-w-lg bg-white border-l border-slate-200 overflow-y-auto flex flex-col">
+        <div
+            data-admin="true"
+            className="fixed inset-0 z-[70] flex justify-end p-3 sm:p-4 bg-slate-900/45 backdrop-blur-[2px]"
+            onClick={onClose}
+        >
+            <div
+                onClick={e => e.stopPropagation()}
+                className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+                style={{ maxHeight: 'calc(100vh - 1.5rem)' }}
+            >
                 {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-slate-200 sticky top-0 bg-white z-10">
+                <div className="flex items-center justify-between px-5 py-4 bg-[#F8FAFC] border-b border-slate-200 shrink-0">
                     <div>
-                        <h2 className="text-slate-900 font-black text-">
+                        <h2 className="text-slate-900 font-bold text-base">
                             {isEditing ? 'Edit Hero Slide' : 'New Hero Slide'}
                         </h2>
-                        <p className="text-gray-500 text-xs mt-0.5">Hero section carousel management</p>
+                        <p className="text-slate-500 text-xs mt-0.5">Hero section carousel management</p>
                     </div>
-                    <button onClick={onClose} className="text-gray-500 hover:text-slate-900 transition-colors p-1 rounded-lg hover:bg-white/5">
-                        <X className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close hero slide modal"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                    >
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="flex-1 p-5 space-y-5">
+                <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+                    <div className="flex-1 overflow-y-auto p-5 space-y-4">
 
-                    {/* Title */}
-                    <Field label="Title" required>
-                        <FormInput
-                            type="text" value={form.title}
-                            onChange={e => set('title', e.target.value)}
-                            placeholder="e.g. Dress Like Royalty"
-                        />
-                    </Field>
-
-                    {/* Tagline / Eyebrow */}
-                    <Field label="Tagline / Eyebrow (optional)">
-                        <FormInput
-                            type="text" value={form.tagline ?? ''}
-                            onChange={e => set('tagline', e.target.value || null)}
-                            placeholder="e.g. Inspired by Nature"
-                        />
-                    </Field>
-
-                    {/* Description */}
-                    <Field label="Description (optional)">
-                        <FormTextarea
-                            value={form.subtitle ?? ''}
-                            onChange={e => set('subtitle', e.target.value || null)}
-                            placeholder="e.g. Nature-inspired products thoughtfully crafted..."
-                            rows={3}
-                        />
-                    </Field>
-
-                    {/* CTA Primary */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <Field label="CTA Button Text (optional)">
+                        {/* Title */}
+                        <Field label="Title" required>
                             <FormInput
-                                type="text" value={form.cta_primary_text ?? ''}
-                                onChange={e => set('cta_primary_text', e.target.value || null)}
-                                placeholder="e.g. Shop Collection"
+                                type="text" value={form.title}
+                                onChange={e => set('title', e.target.value)}
+                                placeholder="e.g. Botanical Wellness • Inspired by Nature"
                             />
                         </Field>
-                        <Field label="CTA Button Link (optional)">
+
+                        {/* Tagline / Eyebrow */}
+                        <Field label="Tagline / Eyebrow (optional)">
                             <FormInput
-                                type="text" value={form.cta_primary_link ?? ''}
-                                onChange={e => set('cta_primary_link', e.target.value || null)}
-                                placeholder="e.g. /products"
+                                type="text" value={form.tagline ?? ''}
+                                onChange={e => set('tagline', e.target.value || null)}
+                                placeholder="e.g. Inspired by Nature"
                             />
                         </Field>
+
+                        {/* Description */}
+                        <Field label="Description (optional)">
+                            <FormTextarea
+                                value={form.subtitle ?? ''}
+                                onChange={e => set('subtitle', e.target.value || null)}
+                                placeholder="e.g. Nature-inspired products thoughtfully crafted..."
+                                rows={3}
+                            />
+                        </Field>
+
+                        {/* CTA Primary */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Field label="CTA Button Text (optional)">
+                                <FormInput
+                                    type="text" value={form.cta_primary_text ?? ''}
+                                    onChange={e => set('cta_primary_text', e.target.value || null)}
+                                    placeholder="e.g. Shop Collection"
+                                />
+                            </Field>
+                            <Field label="CTA Button Link (optional)">
+                                <FormInput
+                                    type="text" value={form.cta_primary_link ?? ''}
+                                    onChange={e => set('cta_primary_link', e.target.value || null)}
+                                    placeholder="e.g. /products"
+                                />
+                            </Field>
+                        </div>
+
+                        {/* Desktop Image */}
+                        <Field label="Desktop Image">
+                            <input
+                                ref={fileRef} type="file" accept="image/*" className="hidden"
+                                onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'desktop')}
+                            />
+                            <div
+                                onClick={() => fileRef.current?.click()}
+                                className="relative border-2 border-dashed border-slate-200 bg-[#F8FAFC] rounded-xl overflow-hidden cursor-pointer hover:border-amber-500/60 transition-all group"
+                                style={{ minHeight: 112 }}
+                            >
+                                {imgUrl(form.image) ? (
+                                    <img src={imgUrl(form.image)!} alt="Desktop preview" className="w-full h-36 object-cover" />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center h-28 gap-2">
+                                        <ImageIcon className="w-7 h-7 text-slate-400 group-hover:text-amber-600 transition-colors" />
+                                        <span className="text-slate-500 text-xs font-medium">Click to upload desktop image</span>
+                                    </div>
+                                )}
+                                {(uploading === 'desktop' || heroCompress.status === 'compressing') && (
+                                    <div className="absolute inset-0 bg-slate-900/45 flex items-center justify-center gap-2">
+                                        <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
+                                        {heroCompress.status === 'compressing' && (
+                                            <span className="text-white text-xs font-semibold">Compressing…</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+                                {form.image && (
+                                    <button type="button" onClick={() => set('image', null)}
+                                        className="text-xs font-semibold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1 cursor-pointer">
+                                        <X className="w-3 h-3" /> Remove image
+                                    </button>
+                                )}
+                                <span className="text-[11px] text-slate-500 ml-auto">
+                                    {heroCompress.info && !uploading ? `✓ ${heroCompress.info} · ` : ''}Recommended: 1920 × 500 px · Auto-compressed (max 400 KB)
+                                </span>
+                            </div>
+                        </Field>
+
+                        {/* Mobile Image */}
+                        <Field label="Mobile Image (optional)">
+                            <input
+                                ref={mobileRef} type="file" accept="image/*" className="hidden"
+                                onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'mobile')}
+                            />
+                            <div
+                                onClick={() => mobileRef.current?.click()}
+                                className="relative border-2 border-dashed border-slate-200 bg-[#F8FAFC] rounded-xl overflow-hidden cursor-pointer hover:border-amber-500/60 transition-all group"
+                                style={{ minHeight: 80 }}
+                            >
+                                {imgUrl(form.mobile_image) ? (
+                                    <img src={imgUrl(form.mobile_image)!} alt="Mobile preview" className="w-full h-24 object-cover" />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center h-20 gap-1.5">
+                                        <Upload className="w-5 h-5 text-slate-400 group-hover:text-amber-600 transition-colors" />
+                                        <span className="text-slate-500 text-xs font-medium">Upload mobile image</span>
+                                    </div>
+                                )}
+                                {(uploading === 'mobile' || heroCompress.status === 'compressing') && (
+                                    <div className="absolute inset-0 bg-slate-900/45 flex items-center justify-center gap-2">
+                                        <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
+                                        {heroCompress.status === 'compressing' && (
+                                            <span className="text-white text-xs font-semibold">Compressing…</span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                            <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+                                {form.mobile_image && (
+                                    <button type="button" onClick={() => set('mobile_image', null)}
+                                        className="text-xs font-semibold text-red-600 hover:text-red-700 transition-colors flex items-center gap-1 cursor-pointer">
+                                        <X className="w-3 h-3" /> Remove image
+                                    </button>
+                                )}
+                                <p className="text-[11px] text-slate-500 ml-auto">Recommended: 640 × 400 px (≤640px screens) · Auto-compressed (max 400 KB)</p>
+                            </div>
+                        </Field>
+
+                        {/* Sort order */}
+                        <div className="grid grid-cols-2 gap-3">
+                            <Field label="Sort Order">
+                                <FormInput
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    value={String(form.sort_order ?? 0)}
+                                    onChange={e => set('sort_order', parseInt(e.target.value.replace(/[^0-9]/g, ''), 10) || 0)}
+                                />
+                            </Field>
+                            <Field label="Price Label (optional)">
+                                <FormInput type="text" value={form.price_label ?? ''} onChange={e => set('price_label', e.target.value)} placeholder="e.g. From ₹999" />
+                            </Field>
+                        </div>
+
+                        {/* Active toggle */}
+                        <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-[#F8FAFC] border border-slate-200/90">
+                            <div>
+                                <p className="text-slate-900 text-sm font-semibold">Active</p>
+                                <p className="text-slate-500 text-xs">Show this slide on the homepage</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => set('is_active', !form.is_active)}
+                                aria-label={form.is_active ? 'Deactivate slide' : 'Activate slide'}
+                                className="transition-colors cursor-pointer"
+                            >
+                                {form.is_active
+                                    ? <ToggleRight className="w-8 h-8 text-amber-500" />
+                                    : <ToggleLeft className="w-8 h-8 text-slate-400" />
+                                }
+                            </button>
+                        </div>
                     </div>
 
-
-                    {/* Desktop Image */}
-                    <Field label="Desktop Image">
-                        <input
-                            ref={fileRef} type="file" accept="image/*" className="hidden"
-                            onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'desktop')}
-                        />
-                        <div
-                            onClick={() => fileRef.current?.click()}
-                            className="relative border-2 border-dashed border-slate-300 rounded-xl overflow-hidden cursor-pointer hover:border-amber-500/50 transition-all group"
-                            style={{ minHeight: 120 }}
-                        >
-                            {imgUrl(form.image) ? (
-                                <img src={imgUrl(form.image)!} alt="Desktop preview" className="w-full h-48 object-cover" />
-                            ) : (
-                                <div className="flex flex-col items-center justify-center h-32 gap-2">
-                                    <ImageIcon className="w-8 h-8 text-gray-600 group-hover:text-amber-500 transition-colors" />
-                                    <span className="text-gray-500 text-xs">Click to upload desktop image</span>
-                                </div>
-                            )}
-                            {(uploading === 'desktop' || heroCompress.status === 'compressing') && (
-                                <div className="absolute inset-0 bg-slate-800/40 flex items-center justify-center gap-2">
-                                    <Loader2 className="w-6 h-6 text-amber-500 animate-spin" />
-                                    {heroCompress.status === 'compressing' && (
-                                        <span className="text-white text-xs font-bold">Compressing…</span>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between">
-                            {form.image && (
-                                <button type="button" onClick={() => set('image', null)}
-                                    className="text-xs text-red-400 hover:text-red-300 transition-colors flex items-center gap-1">
-                                    <X className="w-3 h-3" /> Remove image
-                                </button>
-                            )}
-                            <span className="text-[10px] text-gray-400 ml-auto">
-                                {heroCompress.info && !uploading ? `✓ ${heroCompress.info} · ` : ''}Auto-compressed · max 400 KB
-                            </span>
-                        </div>
-                    </Field>
-
-                    {/* Mobile Image */}
-                    <Field label="Mobile Image (optional)">
-                        <input
-                            ref={mobileRef} type="file" accept="image/*" className="hidden"
-                            onChange={e => e.target.files?.[0] && handleImageUpload(e.target.files[0], 'mobile')}
-                        />
-                        <div
-                            onClick={() => mobileRef.current?.click()}
-                            className="relative border-2 border-dashed border-slate-300 rounded-xl overflow-hidden cursor-pointer hover:border-amber-500/50 transition-all group"
-                            style={{ minHeight: 80 }}
-                        >
-                            {imgUrl(form.mobile_image) ? (
-                                <img src={imgUrl(form.mobile_image)!} alt="Mobile preview" className="w-full h-32 object-cover" />
-                            ) : (
-                                <div className="flex flex-col items-center justify-center h-20 gap-1.5">
-                                    <Upload className="w-6 h-6 text-gray-600 group-hover:text-amber-500 transition-colors" />
-                                    <span className="text-gray-500 text-xs">Upload mobile image</span>
-                                </div>
-                            )}
-                            {(uploading === 'mobile' || heroCompress.status === 'compressing') && (
-                                <div className="absolute inset-0 bg-slate-800/40 flex items-center justify-center gap-2">
-                                    <Loader2 className="w-6 h-6 text-amber-500 animate-spin" />
-                                    {heroCompress.status === 'compressing' && (
-                                        <span className="text-white text-xs font-bold">Compressing…</span>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                        <p className="mt-1 text-[10px] text-gray-400 text-right">Auto-compressed · max 400 KB</p>
-                    </Field>
-
-
-                    {/* Sort order */}
-                    <div className="grid grid-cols-2 gap-3">
-                        <Field label="Sort Order">
-                            <FormInput type="number" value={form.sort_order ?? 0} onChange={e => set('sort_order', parseInt(e.target.value) || 0)} min={0} />
-                        </Field>
-                        <Field label="Price Label (optional)">
-                            <FormInput type="text" value={form.price_label ?? ''} onChange={e => set('price_label', e.target.value)} placeholder="e.g. From ₹999" />
-                        </Field>
-                    </div>
-
-                    {/* Active toggle */}
-                    <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200">
-                        <div>
-                            <p className="text-slate-800 text-sm font-semibold">Active</p>
-                            <p className="text-gray-500 text-xs">Show this slide on the homepage</p>
-                        </div>
+                    {/* Pinned Footer Actions */}
+                    <div className="flex gap-2.5 px-5 py-3.5 bg-[#F8FAFC] border-t border-slate-200 shrink-0">
                         <button
                             type="button"
-                            onClick={() => set('is_active', !form.is_active)}
-                            className="transition-colors"
+                            onClick={onClose}
+                            className="flex-1 h-10 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-sm font-semibold transition-colors cursor-pointer"
                         >
-                            {form.is_active
-                                ? <ToggleRight className="w-8 h-8 text-amber-500" />
-                                : <ToggleLeft className="w-8 h-8 text-gray-600" />
-                            }
-                        </button>
-                    </div>
-
-                    {/* Footer action */}
-                    <div className="flex gap-3 pt-2">
-                        <button type="button" onClick={onClose}
-                            className="flex-1 py-3 rounded-xl border border-slate-300 text-gray-400 hover:text-slate-900 hover:border-gray-600 text-sm font-semibold transition-all">
                             Cancel
                         </button>
-                        <button type="submit" disabled={saving}
-                            className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-black transition-all disabled:opacity-60 flex items-center justify-center gap-2">
+                        <button
+                            type="submit"
+                            disabled={saving}
+                            className="flex-1 h-10 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                        >
                             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                             {saving ? 'Saving…' : (isEditing ? 'Save Changes' : 'Create Slide')}
                         </button>
@@ -407,19 +440,19 @@ export default function AdminHeroPage() {
 
 
     return (
-        <div className="p-4 md:p-6 space-y-6">
+        <div className="max-w-6xl mx-auto space-y-5 pb-16">
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-slate-900 font-black text- flex items-center gap-2">
+                    <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight flex items-center gap-2">
                         <Layers className="w-6 h-6 text-amber-500" />
                         Hero Management
                     </h1>
-                    <p className="text-gray-500 text-sm mt-1">Manage homepage carousel slides</p>
+                    <p className="text-slate-500 text-[13px] mt-0.5">Manage homepage carousel slides</p>
                 </div>
                 <button
                     onClick={openNew}
-                    className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-black px-4 py-2.5 rounded-xl font-bold text-sm transition-all"
+                    className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-black px-4 h-10 rounded-xl font-semibold text-[13px] transition-all cursor-pointer"
                 >
                     <Plus className="w-4 h-4" />
                     Add Slide
@@ -427,16 +460,16 @@ export default function AdminHeroPage() {
             </div>
 
             {/* Stats */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                 {[
                     { label: 'Total Slides', value: slides.length },
                     { label: 'Active',       value: slides.filter(s => s.is_active).length },
                     { label: 'Scheduled',    value: slides.filter(s => s.start_date || s.end_date).length },
                     { label: 'Inactive',     value: slides.filter(s => !s.is_active).length },
                 ].map(stat => (
-                    <div key={stat.label} className="bg-white border border-slate-200 rounded-xl p-4">
-                        <p className="text-gray-500 text-xs uppercase tracking-wider mb-1">{stat.label}</p>
-                        <p className="text-slate-900 font-black text-">{stat.value}</p>
+                    <div key={stat.label} className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+                        <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-wider mb-1">{stat.label}</p>
+                        <p className="text-slate-900 font-bold text-xl tabular-nums">{stat.value}</p>
                     </div>
                 ))}
             </div>
@@ -539,16 +572,16 @@ export default function AdminHeroPage() {
 
             {/* Delete confirmation */}
             <AlertDialog open={!!deleteId} onOpenChange={open => !open && setDeleteId(null)}>
-                <AlertDialogContent className="bg-white border border-slate-200 shadow-xl text-slate-900">
+                <AlertDialogContent data-admin="true" className="bg-white border border-slate-200 shadow-2xl text-slate-900 rounded-2xl">
                     <AlertDialogHeader>
                         <AlertDialogTitle>Delete Slide?</AlertDialogTitle>
-                        <AlertDialogDescription className="text-gray-400">
+                        <AlertDialogDescription className="text-slate-600">
                             This action cannot be undone.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel className="bg-transparent border-slate-300 text-gray-400 hover:text-slate-900 hover:bg-white/5">Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-500 text-white">Delete</AlertDialogAction>
+                        <AlertDialogCancel className="bg-white border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl">Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white rounded-xl">Delete</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

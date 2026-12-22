@@ -189,18 +189,18 @@ export default function AdminBlogFormPage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-6xl mx-auto pb-20 space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <Link
             to="/admin/blog"
-            className="inline-flex items-center gap-2 text-gray-500 hover:text-slate-900 transition-colors mb-2 text-sm font-medium"
+            className="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition-colors mb-1.5 text-xs font-medium"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Blog
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Blog
           </Link>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-            {isEdit ? 'Edit' : 'New'} <span className="text-amber-500">Post</span>
+          <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight leading-snug">
+            {isEdit ? 'Edit' : 'New'} <span className="text-[#B8903E]">Post</span>
           </h1>
         </div>
 
@@ -247,8 +247,8 @@ export default function AdminBlogFormPage() {
         {/* ── LEFT: Main Content ────────────────────────────────────────── */}
         <div className="space-y-5">
           {/* Title */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6">
-            <label className="block text-xs font-black uppercase tracking-widest text-gray-400 mb-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
               Post Title <span className="text-red-400">*</span>
             </label>
             <input
@@ -256,11 +256,11 @@ export default function AdminBlogFormPage() {
               value={form.title}
               onChange={e => setField('title', e.target.value)}
               placeholder="Write a compelling post title…"
-              className="w-full text-2xl font-bold text-slate-900 placeholder-slate-300 bg-transparent outline-none border-b border-slate-200 focus:border-amber-400 pb-2 transition-all"
+              className="w-full text-xl font-bold text-slate-900 placeholder-slate-300 bg-transparent outline-none border-b border-slate-200 focus:border-amber-400 pb-2 transition-all"
             />
             {/* Slug */}
             <div className="mt-3 flex items-center gap-2">
-              <span className="text-xs text-gray-400 font-mono">Slug:</span>
+              <span className="text-xs text-slate-400 font-mono">Slug:</span>
               <input
                 type="text"
                 value={form.slug ?? ''}
@@ -272,8 +272,8 @@ export default function AdminBlogFormPage() {
           </div>
 
           {/* Excerpt */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6">
-            <label className="block text-xs font-black uppercase tracking-widest text-gray-400 mb-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
               Excerpt <span className="text-slate-400 font-normal normal-case text-[11px]">— shown on blog listing</span>
             </label>
             <textarea
@@ -286,8 +286,8 @@ export default function AdminBlogFormPage() {
           </div>
 
           {/* Content */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-6">
-            <label className="block text-xs font-black uppercase tracking-widest text-gray-400 mb-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2.5">
               Content
             </label>
             <RichTextEditor
@@ -298,7 +298,7 @@ export default function AdminBlogFormPage() {
           </div>
 
           {/* SEO Collapsible */}
-          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <button
               type="button"
               onClick={() => setSeoOpen(v => !v)}

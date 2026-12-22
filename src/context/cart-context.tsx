@@ -5,6 +5,13 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 // Bump this version when cart structure changes
 const CART_VERSION = 2
 
+export interface CartBundleComponent {
+  productId: number
+  productName: string
+  variantLabel: string | null
+  qtyPerBundle: number
+}
+
 export interface CartItem {
   id: string
   name: string
@@ -19,6 +26,10 @@ export interface CartItem {
   category: string
   productId?: number  // Numeric DB product id for inventory validation
   maxStock?: number   // Known stock at time of adding; undefined = unlimited
+  itemType?: 'product' | 'bundle'
+  bundleId?: number
+  allowCoupons?: boolean
+  bundleComponents?: CartBundleComponent[]
 }
 
 export interface CustomerDetails {

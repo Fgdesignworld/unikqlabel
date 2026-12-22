@@ -1,13 +1,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Navbar } from "@/components/navbar"
 import { Footer } from "@/components/footer"
 import { useSeo } from "@/hooks/use-seo"
 
 import { ProductCard } from "@/components/product-card"
+import { FeaturedCombosSection } from "@/components/featured-combos"
 import { productService } from "@/services/productService"
+import { brandService } from "@/services/brandService"
 import type { Product } from "@/data/products"
 import { Sparkles, Sun, ShieldCheck } from "lucide-react"
 
@@ -18,14 +21,26 @@ export default function AarviaPage() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Fetch products related to personal care
-    productService.getPublicProducts().then(products => {
-      // For now, filter locally to simulate brand products
-      const aarviaProducts = products.filter(p => p.category === 'personal-care')
-      // Fallback if none found
-      setProducts(aarviaProducts.length > 0 ? aarviaProducts.slice(0, 8) : products.slice(0, 4))
+    let cancelled = false
+    Promise.all([
+      brandService.getPublicBySlug('aarvia').catch(() => null),
+      productService.getPublicProducts().catch(() => [] as Product[]),
+    ]).then(([brandRes, allProducts]) => {
+      if (cancelled) return
+      const brandProds = (brandRes?.products || []).map(p => productService.mapApiProduct(p))
+      if (brandProds.length > 0) {
+        setProducts(brandProds.slice(0, 8))
+      } else {
+        // Strict fallback: only unassigned Personal Care category products (never show other brands' products)
+        const aarviaCategories = new Set(['personal-care', 'hair-care', 'skin-care', 'bath-body-care', 'wellness-kits-1'])
+        const matching = allProducts.filter(
+          p => (!p.brandSlug || p.brandSlug === 'aarvia') && aarviaCategories.has(p.category)
+        )
+        setProducts(matching.slice(0, 8))
+      }
       setLoading(false)
-    }).catch(() => setLoading(false))
+    })
+    return () => { cancelled = true }
   }, [])
 
   return (
@@ -105,6 +120,16 @@ export default function AarviaPage() {
                 <div key={i} className="rounded-none overflow-hidden animate-pulse" style={{ aspectRatio: '3/4', background: 'rgba(31,77,58,0.06)' }} />
               ))}
             </div>
+          ) : products.length === 0 ? (
+            <div className="text-center py-12 rounded-2xl border border-[#C8A96B]/20 bg-[#FDFBF7]">
+              <p className="text-sm text-[#6A6A60] mb-4">New AARVIA personal care products are arriving soon.</p>
+              <Link
+                to="/products"
+                className="inline-flex items-center px-6 py-2.5 rounded-full text-xs font-semibold uppercase tracking-widest bg-[#1F4D3A] text-[#FDFBF7] hover:opacity-90 transition-opacity"
+              >
+                Explore Shop
+              </Link>
+            </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-5 lg:gap-8">
               <AnimatePresence mode="popLayout">
@@ -116,6 +141,12 @@ export default function AarviaPage() {
           )}
         </div>
       </section>
+
+      <FeaturedCombosSection
+        brandFilter="aarvia"
+        title="AARVIA Combo Packs"
+        subtitle="Curated botanical personal care bundles for extra everyday savings."
+      />
 
       <Footer />
     </main>

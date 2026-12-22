@@ -9,12 +9,22 @@ export interface CheckoutPayload {
     notes?: string;
     payment_method?: string;
     payment_ref?: string;
+    delivery?: number;
+    coupon_code?: string | null;
+    discount_amount?: number;
     cart_items: Array<{
-        product_id?: number | string;
+        item_type?: 'product' | 'bundle';
+        bundle_id?: number | null;
+        product_id?: number | string | null;
         name: string;
-        weight: string;
+        weight?: string;
+        size?: string | null;
+        color?: string | null;
+        image?: string | null;
         quantity: number;
         price: number;
+        originalPrice?: number | null;
+        discountPercent?: number | null;
     }>;
 }
 
@@ -41,6 +51,8 @@ export interface RazorpayCreateOrderPayload {
     coupon_code?: string | null;
     discount_amount?: number;
     cart_items: Array<{
+        item_type?: 'product' | 'bundle';
+        bundle_id?: number | null;
         product_id?: number | string | null;
         name: string;
         weight?: string;
@@ -51,6 +63,17 @@ export interface RazorpayCreateOrderPayload {
         price: number;
         originalPrice?: number | null;
         discountPercent?: number | null;
+    }>;
+}
+
+export interface OrderReturnPayload {
+    idempotency_key: string;
+    reason?: string;
+    items: Array<{
+        order_item_id: number;
+        order_bundle_item_id?: number | null;
+        qty: number;
+        condition_type: 'restockable' | 'damaged';
     }>;
 }
 
@@ -220,5 +243,13 @@ export const orderService = {
      */
     async cancelRazorpayOrder(orderId: number): Promise<void> {
         await api.post('/payment/cancel', { order_id: orderId });
+    },
+
+    /**
+     * Record a partial or full return with condition tracking & idempotency.
+     */
+    async recordReturn(orderId: number, payload: OrderReturnPayload) {
+        const response = await api.post(`/admin/orders/${orderId}/returns`, payload);
+        return response.data;
     },
 };

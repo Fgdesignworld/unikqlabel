@@ -74,7 +74,7 @@ function PopupForm({ popup, onSave, onClose }: { popup?: PopupData, onSave: () =
             <div className="w-full max-w-md bg-white border-l border-slate-200 overflow-y-auto flex flex-col">
                 <div className="flex items-center justify-between p-5 border-b border-slate-200">
                     <div>
-                        <h2 className="text-slate-900 font-black text-">{isEditing ? 'Edit Popup' : 'New Popup'}</h2>
+                        <h2 className="text-slate-900 font-bold text-base">{isEditing ? 'Edit Popup' : 'New Popup'}</h2>
                         <p className="text-gray-500 text-xs mt-0.5">Promotional modal shown to visitors</p>
                     </div>
                     <button onClick={onClose} className="text-gray-500 hover:text-slate-900 transition-colors p-1 rounded-lg hover:bg-white/5">
@@ -288,14 +288,14 @@ export default function AdminPopupPage() {
     }
 
     return (
-        <div className="p-4 md:p-6 space-y-6">
+        <div className="max-w-6xl mx-auto space-y-5 pb-16">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl font-black text-slate-900">Popup / Offers</h1>
-                    <p className="text-gray-500 text-sm mt-1">Manage promotional modals shown to visitors</p>
+                    <h1 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">Popup / Offers</h1>
+                    <p className="text-slate-500 text-[13px] mt-0.5">Manage promotional modals shown to visitors</p>
                 </div>
                 <button onClick={() => { setEditTarget(undefined); setFormOpen(true) }}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-black text-sm font-black rounded-xl transition-colors">
+                    className="inline-flex items-center gap-2 px-4 h-10 bg-amber-500 hover:bg-amber-400 text-black text-[13px] font-semibold rounded-xl transition-colors cursor-pointer">
                     <Plus className="w-4 h-4" />New Popup
                 </button>
             </div>

@@ -1,4 +1,5 @@
 import api from '@/lib/axios';
+import { fetchDedupedPublic, invalidatePublicCache, peekPublicCache } from '@/lib/publicCache';
 
 export interface Category {
     id: number;
@@ -25,16 +26,25 @@ export interface CategoryPayload {
 }
 
 export const categoryService = {
+    /** Synchronous cache read for instant UI hydration */
+    peekTree(): Category[] | null {
+        return peekPublicCache<Category[]>('categories:tree');
+    },
+
     /** Public: active categories (flat) */
     async getActive(): Promise<Category[]> {
-        const res = await api.get('/categories');
-        return res.data.data?.categories ?? [];
+        return fetchDedupedPublic<Category[]>('categories:active', async () => {
+            const res = await api.get('/categories');
+            return res.data.data?.categories ?? [];
+        });
     },
 
     /** Public: hierarchical tree (parents with subcategories array) */
     async getTree(): Promise<Category[]> {
-        const res = await api.get('/categories/tree');
-        return res.data.data?.categories ?? [];
+        return fetchDedupedPublic<Category[]>('categories:tree', async () => {
+            const res = await api.get('/categories/tree');
+            return res.data.data?.categories ?? [];
+        });
     },
 
     /** Admin: all categories */
@@ -52,23 +62,27 @@ export const categoryService = {
     /** Admin: create */
     async create(data: CategoryPayload): Promise<Category> {
         const res = await api.post('/admin/categories', data);
+        invalidatePublicCache('categor');
         return res.data.data.category;
     },
 
     /** Admin: update */
     async update(id: number, data: Partial<CategoryPayload>): Promise<Category> {
         const res = await api.put(`/admin/categories/${id}`, data);
+        invalidatePublicCache('categor');
         return res.data.data.category;
     },
 
     /** Admin: delete */
     async delete(id: number): Promise<void> {
         await api.delete(`/admin/categories/${id}`);
+        invalidatePublicCache('categor');
     },
 
     /** Admin: toggle status */
     async toggle(id: number): Promise<string> {
         const res = await api.put(`/admin/categories/${id}/toggle`, {});
+        invalidatePublicCache('categor');
         return res.data.data.status;
     },
 

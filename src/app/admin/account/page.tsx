@@ -143,7 +143,7 @@ function ChangePasswordCard() {
                     <KeyRound className="w-4 h-4 text-amber-500" />
                 </div>
                 <div>
-                    <h2 className="text-slate-900 font-black text-">Change Password</h2>
+                    <h2 className="text-slate-900 font-bold text-base">Change Password</h2>
                     <p className="text-gray-500 text-xs mt-0.5">You will be signed out after changing your password</p>
                 </div>
             </div>
@@ -256,7 +256,7 @@ function ChangeEmailCard() {
                     <Mail className="w-4 h-4 text-amber-500" />
                 </div>
                 <div>
-                    <h2 className="text-slate-900 font-black text-">Change Email Address</h2>
+                    <h2 className="text-slate-900 font-bold text-base">Change Email Address</h2>
                     <p className="text-gray-500 text-xs mt-0.5">Your email is used to sign in — confirm with your password</p>
                 </div>
             </div>
@@ -317,8 +317,8 @@ export default function AdminAccountPage() {
                     <ShieldCheck className="w-5 h-5 text-amber-500" />
                 </div>
                 <div>
-                    <h1 className="text-slate-900 font-black text-">Account Security</h1>
-                    <p className="text-gray-500 text-sm">Manage your admin credentials</p>
+                    <h1 className="text-slate-900 font-bold text-xl sm:text-2xl tracking-tight">Account Security</h1>
+                    <p className="text-slate-500 text-[13px]">Manage your admin credentials</p>
                 </div>
             </div>
 

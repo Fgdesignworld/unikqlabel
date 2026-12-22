@@ -5,9 +5,9 @@ import { ArrowRight } from "lucide-react"
 
 export function PhilosophySection() {
   return (
-    <section className="py-24 lg:py-32 bg-[#FDFBF7] overflow-hidden">
+    <section className="py-12 lg:py-16 bg-[#FDFBF7] overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           
           {/* Left: Visual */}
           <motion.div
@@ -15,7 +15,7 @@ export function PhilosophySection() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, margin: "-100px" }}
             transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
-            className="relative h-full min-h-[400px]"
+            className="relative h-full min-h-[280px] lg:min-h-[340px]"
           >
             <div className="h-full w-full relative overflow-hidden rounded-bl-[4rem] rounded-tr-[4rem] shadow-2xl">
               <img
